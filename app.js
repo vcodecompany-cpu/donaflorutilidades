@@ -1,5 +1,5 @@
 'use strict';
-const product={name:'Tesoura para temperos',unit:1990,kits:[{qty:1,price:1990,desc:'Para experimentar'},{qty:2,price:2490,desc:'Uma para presentear'},{qty:3,price:2990,desc:'Melhor custo-benefício'}]};
+const product={name:'Mini Mop Dobrável que Espreme Sozinho — pra Bancada, Pia e Banheiro',unit:2990,kits:[{qty:1,price:2990,desc:'Para experimentar'},{qty:2,price:4700,desc:'Uma para presentear'},{qty:3,price:5990,desc:'Melhor custo-benefício'}]};
 const money=c=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(c/100);
 const $=id=>document.getElementById(id);
 let selected=2,method='Pix';

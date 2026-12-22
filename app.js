@@ -1,0 +1,14 @@
+'use strict';
+const product={name:'Tesoura para temperos',unit:1990,kits:[{qty:1,price:1990,desc:'Para experimentar'},{qty:2,price:2490,desc:'Uma para presentear'},{qty:3,price:2990,desc:'Melhor custo-benefício'}]};
+const money=c=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(c/100);
+const $=id=>document.getElementById(id);
+let selected=2,method='Pix';
+$('product-name').textContent=product.name;
+$('kits').innerHTML=product.kits.map((k,i)=>`<label class="option"><input type="radio" name="kit" value="${i}" ${i===selected?'checked':''}><span class="desc"><strong>${k.qty} ${k.qty===1?'unidade':'unidades'}</strong><span class="tag">${k.desc}</span></span><span class="price"><strong>${money(k.price)}</strong><small>${money(k.price/k.qty)} cada</small>${k.qty>1?'<small>Economize '+money(product.unit*k.qty-k.price)+'</small>':''}</span></label>`).join('');
+$('payments').innerHTML=['Pix','Cartão de crédito','Boleto'].map((p,i)=>`<label class="option"><input type="radio" name="payment" value="${p}" ${i===0?'checked':''}><span class="desc"><strong>${p}</strong><small>${['Pagamento instantâneo','Via gateway de pagamento','Pagamento bancário'][i]}</small></span></label>`).join('');
+function render(){const k=product.kits[selected];$('quantity').textContent='Kit com '+k.qty+' '+(k.qty===1?'unidade':'unidades');$('subtotal').textContent=money(k.price);$('total').textContent=money(k.price);$('method').textContent=method;$('buy').textContent='Simular pedido • '+money(k.price);$('result').textContent='';}
+$('checkout').addEventListener('change',e=>{if(e.target.name==='kit')selected=Number(e.target.value);if(e.target.name==='payment')method=e.target.value;render()});
+let request;
+$('cep').addEventListener('input',async e=>{const digits=e.target.value.replace(/\D/g,'').slice(0,8);e.target.value=digits.replace(/^(\d{5})(\d)/,'$1-$2');request?.abort();$('cep-status').textContent='';if(digits.length!==8)return;request=new AbortController();const current=request;$('cep-status').textContent='Consultando CEP…';try{const response=await fetch('https://viacep.com.br/ws/'+digits+'/json/',{signal:current.signal});if(!response.ok)throw Error();const data=await response.json();if(current!==request)return;if(data.erro)throw Error();$('street').value=data.logradouro||'';$('district').value=data.bairro||'';$('city').value=data.localidade||'';$('state').value=data.uf||'';$('cep-status').textContent='Confira o endereço preenchido.';}catch(err){if(err.name!=='AbortError')$('cep-status').textContent='CEP não localizado. Preencha manualmente.';}});
+$('cpf').addEventListener('input',e=>{e.target.value=e.target.value.replace(/\D/g,'').slice(0,11).replace(/^(\d{3})(\d)/,'$1.$2').replace(/^(\d{3})\.(\d{3})(\d)/,'$1.$2.$3').replace(/(\d{3})(\d{1,2})$/,'$1-$2');});
+$('checkout').addEventListener('submit',e=>{e.preventDefault();$('result').textContent='Simulação concluída. Nenhum pedido ou cobrança foi criado.';});render();

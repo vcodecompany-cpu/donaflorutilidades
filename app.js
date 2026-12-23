@@ -1,5 +1,5 @@
 'use strict';
-const product={name:'Mini Mop Dobrável que Espreme Sozinho — pra Bancada, Pia e Banheiro',unit:2990,kits:[{qty:1,price:2990,desc:'Pra experimentar',tag:''},{qty:2,price:4700,desc:'Por só R$ 17,10 a mais',tag:'PRA PIA E BANHEIRO'},{qty:3,price:5990,desc:'Pra cozinha, banheiro e até pra presentear',tag:'MELHOR CUSTO-BENEFÍCIO'}]};
+const product={name:'Mini Mop Dobrável que Espreme Sozinho — pra Bancada, Pia e Banheiro',unit:2990,kits:[{qty:1,price:2990,desc:'Pra experimentar',tag:''},{qty:2,price:4700,desc:'Por só R$ 17,10 a mais',tag:'PRA COZINHA E BANHEIRO'},{qty:3,price:5990,desc:'Pra cozinha, banheiro e até pra presentear',tag:'MELHOR CUSTO-BENEFÍCIO'}]};
 const money=c=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(c/100);
 const $=id=>document.getElementById(id);
 let selected=2,method='Pix';

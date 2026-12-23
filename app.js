@@ -25,7 +25,7 @@ async function lookupCep(){
  field.value=digits.replace(/^(\d{5})(\d)/,'$1-$2');
  if(digits===lastCep)return;
  lastCep=digits;request?.abort();lookupPending=false;
- showManualAddress();addressFields.forEach(id=>{$(id).value='';$(id).setCustomValidity('');});
+ $('address-summary').hidden=true;$('address-manual').hidden=true;addressFields.forEach(id=>{$(id).value='';$(id).setCustomValidity('');});
  $('cep-status').textContent='Digite o CEP para preencher o endereço.';
  if(digits.length!==8)return;
  const current=request=new AbortController();lookupPending=true;
@@ -40,7 +40,7 @@ async function lookupCep(){
  const values=[data.logradouro,data.bairro,data.localidade,data.uf];
  addressFields.forEach((id,i)=>{if(!$(id).value)$(id).value=values[i]||'';});
  $('cep-status').textContent=summarizeAddress()?'Endereço encontrado ✓ Agora é só o número da casa.':'Complete os dados do endereço abaixo.';
- }catch(err){if(current===request&&digits===lastCep)$('cep-status').textContent='Não foi possível localizar o CEP. Confira ou preencha o endereço manualmente.';}
+ }catch(err){if(current===request&&digits===lastCep){showManualAddress();$('cep-status').textContent='Não foi possível localizar o CEP. Confira ou preencha o endereço manualmente.';}}
  finally{clearTimeout(timeout);if(current===request)lookupPending=false;}
 }
 $('cep').addEventListener('input',lookupCep);

@@ -1,6 +1,7 @@
 'use strict';
 const product={name:'Mini Mop Dobrável — Limpeza Rápida sem Molhar as Mãos',unit:2990,kits:[{qty:1,price:2990,desc:'Pra experimentar',tag:''},{qty:2,price:4700,desc:'Por só R$ 17,10 a mais',tag:'PRA COZINHA E BANHEIRO'},{qty:3,price:5990,desc:'Pra cozinha, banheiro e até pra presentear',tag:'MELHOR CUSTO-BENEFÍCIO'}]};
-const money=c=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(c/100);
+const currencyFormatter=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
+const money=c=>currencyFormatter.format(c/100);
 const $=id=>document.getElementById(id);
 let selected=2,method='Pix';
 $('product-name').textContent=product.name;
@@ -10,7 +11,7 @@ $('phone').addEventListener('input',e=>{const d=e.target.value.replace(/\D/g,'')
 const paymentActions={'Pix':'Pagar com Pix','Cartão de crédito':'Pagar com cartão','Boleto':'Gerar Boleto'};
 function notice(message){const n=$('payment-notice');n.textContent=message;n.hidden=!message;}
 function render(){notice('');const k=product.kits[selected];$('quantity').textContent='Kit com '+k.qty+' '+(k.qty===1?'Mini Mop':'Mini Mops');$('subtotal').textContent=money(k.price);$('total').textContent=money(k.price);$('method').textContent=method;$('buy').textContent=paymentActions[method];$('mobile-buy').textContent=paymentActions[method];$('result').textContent='';$('mobile-total').textContent=money(k.price);}
-$('checkout').addEventListener('change',e=>{if(e.target.name==='kit')selected=Number(e.target.value);if(e.target.name==='payment')method=e.target.value;render()});
+$('checkout').addEventListener('change',e=>{if(e.target.name==='kit')selected=Number(e.target.value);if(e.target.name==='payment')method=e.target.value;if(e.target.name==='kit'||e.target.name==='payment')render()});
 let request, lookupPending=false, lastCep='';
 const digitsOnly=v=>v.replace(/\D/g,'');
 const addressFields=['street','district','city','state'];

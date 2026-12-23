@@ -12,12 +12,20 @@ $('checkout').addEventListener('change',e=>{if(e.target.name==='kit')selected=Nu
 let request, lookupPending=false, lastCep='';
 const digitsOnly=v=>v.replace(/\D/g,'');
 const addressFields=['street','district','city','state'];
+function showManualAddress(){ $('address-summary').hidden=true;$('address-manual').hidden=false; }
+$('address-edit').addEventListener('click',()=>{showManualAddress();$('street').focus();});
+function summarizeAddress(){
+ if(!addressFields.every(id=>$(id).value.trim())){showManualAddress();return false;}
+ $('address-text').textContent=$('street').value+' — '+$('district').value+', '+$('city').value+'/'+$('state').value;
+ $('address-manual').hidden=true;$('address-summary').hidden=false;return true;
+}
+$('checkout').addEventListener('invalid',e=>{if(addressFields.includes(e.target.id))showManualAddress();},true);
 async function lookupCep(){
  const field=$('cep'), digits=digitsOnly(field.value).slice(0,8);
  field.value=digits.replace(/^(\d{5})(\d)/,'$1-$2');
  if(digits===lastCep)return;
  lastCep=digits;request?.abort();lookupPending=false;
- addressFields.forEach(id=>$(id).value='');
+ showManualAddress();addressFields.forEach(id=>{$(id).value='';$(id).setCustomValidity('');});
  $('cep-status').textContent='Digite o CEP para preencher o endereço.';
  if(digits.length!==8)return;
  const current=request=new AbortController();lookupPending=true;
@@ -31,7 +39,7 @@ async function lookupCep(){
  if(data.erro)throw Error();
  const values=[data.logradouro,data.bairro,data.localidade,data.uf];
  addressFields.forEach((id,i)=>{if(!$(id).value)$(id).value=values[i]||'';});
- $('cep-status').textContent='Confira o endereço preenchido.';
+ $('cep-status').textContent=summarizeAddress()?'Endereço encontrado ✓ Agora é só o número da casa.':'Complete os dados do endereço abaixo.';
  }catch(err){if(current===request&&digits===lastCep)$('cep-status').textContent='Não foi possível localizar o CEP. Confira ou preencha o endereço manualmente.';}
  finally{clearTimeout(timeout);if(current===request)lookupPending=false;}
 }

@@ -26,7 +26,7 @@ async function lookupCep(){
  if(digits===lastCep)return;
  lastCep=digits;request?.abort();lookupPending=false;
  $('address-summary').hidden=true;$('address-manual').hidden=true;addressFields.forEach(id=>{$(id).value='';$(id).setCustomValidity('');});
- $('cep-status').textContent='Digite o CEP para preencher o endereço.';
+ $('cep-status').textContent='Digite o CEP que a gente preenche o endereço pra você 🌿';
  if(digits.length!==8)return;
  const current=request=new AbortController();lookupPending=true;
  $('cep-status').textContent='Consultando CEP…';

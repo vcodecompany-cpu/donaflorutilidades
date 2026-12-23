@@ -41,3 +41,6 @@ footer{padding:24px 14px}footer address,footer p{line-height:1.55;overflow-wrap:
 
 /* Product copy: natural wrapping without clipping */
 .product>div:not(.photo){min-width:0;flex:1}.product :is(h1,h3){line-height:1.28;text-wrap:balance;overflow-wrap:normal;word-break:normal}.product p{line-height:1.45;text-wrap:pretty;overflow-wrap:normal;word-break:normal}@media(max-width:720px){.product{align-items:flex-start;gap:10px}.product :is(h1,h3){font-size:clamp(15px,4vw,17px)}.product p{font-size:clamp(14px,3.7vw,15px)}}
+
+/* Compact CEP result; preserve existing field layout */
+.address-manual{display:grid;gap:inherit;min-width:0}.address-summary{display:flex;align-items:center;gap:10px;padding:12px;border:1.5px solid #54865a;border-radius:10px;background:#f0f7ef;color:#34533c;font-size:14px;line-height:1.4}.address-summary strong{flex:1;min-width:0;overflow-wrap:anywhere}.address-summary button{flex-shrink:0;background:white;color:#34533c;border:1px solid #c9cec4;border-radius:8px;padding:9px 12px;font:inherit;font-weight:800;cursor:pointer}.address-summary[hidden],.address-manual[hidden]{display:none}

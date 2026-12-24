@@ -1,7 +1,8 @@
-// Envio de vendas PAGAS para a UTMify (docs: https://docs.utmify.com.br/envio-de-vendas).
-// Só envia pedidos com status PAID. Cada pedido é enviado uma única vez (trava no banco);
-// se a UTMify falhar, a próxima consulta de status ou o próximo webhook tenta de novo.
-// A UTMify repassa a compra para o Pixel da Meta configurado na conta dela.
+// Envio de vendas para a UTMify (docs: https://docs.utmify.com.br/envio-de-vendas).
+// - Pix/boleto gerado: envia uma vez como "waiting_payment".
+// - Pago: envia uma vez como "paid" (mesmo orderId e createdAt, como a documentação pede).
+// Cada envio tem trava no banco; se a UTMify falhar, a próxima consulta de status ou o próximo webhook tenta de novo.
+// Compra no Pixel da Meta: só a venda paga deve virar "Purchase" (configuração do Pixel dentro da UTMify).
 import { KITS } from './checkout.js';
 
 const ENDPOINT = 'https://api.utmify.com.br/api-credentials/orders';
@@ -26,7 +27,7 @@ export function utcStamp(value) {
   return d.toISOString().slice(0, 19).replace('T', ' ');
 }
 
-export function buildUtmifyOrder(order, payment) {
+export function buildUtmifyOrder(order, payment, paid = true) {
   const tracking = (() => { try { return cleanTracking(JSON.parse(order.tracking_json || '{}')); } catch { return cleanTracking({}); } })();
   const customer = { name: order.customer_name, email: order.customer_email, phone: order.customer_phone || null, document: order.customer_cpf || null, country: 'BR' };
   if (order.client_ip) customer.ip = order.client_ip;
@@ -34,9 +35,9 @@ export function buildUtmifyOrder(order, payment) {
     orderId: order.id,
     platform: 'DonaFloraUtilidades',
     paymentMethod: METHOD[payment.method],
-    status: 'paid',
+    status: paid ? 'paid' : 'waiting_payment',
     createdAt: utcStamp(order.created_at),
-    approvedDate: utcStamp(payment.paid_at) || utcStamp(Date.now()),
+    approvedDate: paid ? (utcStamp(payment.paid_at) || utcStamp(Date.now())) : null,
     refundedAt: null,
     customer,
     products: [{ id: 'mini-mop-kit-' + order.kit, name: KITS[order.kit].title, planId: null, planName: null, quantity: 1, priceInCents: payment.amount }],
@@ -63,16 +64,7 @@ export async function reportPaidOrder(env, orderId) {
       await db.prepare("UPDATE checkout_orders SET utmify_state = NULL WHERE id = ?").bind(orderId).run();
       return 'no-paid-payment';
     }
-    const doFetch = env.__fetch || fetch;
-    let ok = false, detail = '';
-    try {
-      const ctrl = new AbortController();
-      const t = setTimeout(() => ctrl.abort(), 10000);
-      const res = await doFetch(ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-api-token': env.UTMIFY_API_TOKEN }, body: JSON.stringify(buildUtmifyOrder(order, payment)), signal: ctrl.signal });
-      clearTimeout(t);
-      ok = res.ok;
-      if (!ok) detail = ('HTTP ' + res.status + ' ' + (await res.text().catch(() => ''))).slice(0, 300);
-    } catch (err) { detail = String(err && err.message || err).slice(0, 300); }
+    const { ok, detail } = await send(env, buildUtmifyOrder(order, payment, true));
     if (ok) {
       // Depois de enviado, o IP não é mais necessário: apaga.
       await db.prepare("UPDATE checkout_orders SET utmify_state = 'SENT', utmify_error = NULL, client_ip = NULL WHERE id = ?").bind(orderId).run();
@@ -83,6 +75,46 @@ export async function reportPaidOrder(env, orderId) {
     return 'failed';
   } catch (err) {
     console.error('utmify_error', err && err.message);
+    return 'error';
+  }
+}
+
+async function send(env, payload) {
+  const doFetch = env.__fetch || fetch;
+  try {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 10000);
+    const res = await doFetch(ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-api-token': env.UTMIFY_API_TOKEN }, body: JSON.stringify(payload), signal: ctrl.signal });
+    clearTimeout(t);
+    if (res.ok) return { ok: true, detail: '' };
+    return { ok: false, detail: ('HTTP ' + res.status + ' ' + (await res.text().catch(() => ''))).slice(0, 300) };
+  } catch (err) { return { ok: false, detail: String(err && err.message || err).slice(0, 300) }; }
+}
+
+// Pix ou boleto gerado e ainda não pago: envia uma vez como pendente. Nunca lança erro.
+export async function reportPendingOrder(env, orderId) {
+  try {
+    const db = env.DB;
+    if (!db || !env.UTMIFY_API_TOKEN || !orderId) return 'skipped';
+    const staleBefore = new Date(Date.now() - RETRY_AFTER_MS).toISOString();
+    // Só se o pedido ainda estiver pendente e a venda paga ainda não tiver sido enviada.
+    const claim = await db.prepare(`UPDATE checkout_orders SET utmify_pending = 'SENDING', utmify_attempt_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
+      WHERE id = ? AND status = 'PENDING' AND method IN ('PIX','BOLETO') AND utmify_state IS NULL
+        AND (utmify_pending IS NULL OR utmify_pending = 'FAILED' OR (utmify_pending = 'SENDING' AND utmify_attempt_at < ?))`)
+      .bind(orderId, staleBefore).run();
+    if (!claim.meta || !claim.meta.changes) return 'not-claimed';
+    const order = await db.prepare('SELECT * FROM checkout_orders WHERE id = ?').bind(orderId).first();
+    const payment = await db.prepare("SELECT * FROM checkout_payments WHERE order_id = ? AND status = 'WAITING_PAYMENT' ORDER BY created_at DESC LIMIT 1").bind(orderId).first();
+    if (!order || !payment) {
+      await db.prepare("UPDATE checkout_orders SET utmify_pending = NULL WHERE id = ?").bind(orderId).run();
+      return 'no-pending-payment';
+    }
+    const { ok, detail } = await send(env, buildUtmifyOrder(order, payment, false));
+    await db.prepare("UPDATE checkout_orders SET utmify_pending = ?, utmify_error = ? WHERE id = ?").bind(ok ? 'SENT' : 'FAILED', ok ? null : detail, orderId).run();
+    if (!ok) console.error('utmify_pending_failed', orderId, detail);
+    return ok ? 'sent' : 'failed';
+  } catch (err) {
+    console.error('utmify_pending_error', err && err.message);
     return 'error';
   }
 }

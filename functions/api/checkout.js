@@ -4,7 +4,7 @@ import {
   HttpError, json, ensureSchema, validateCheckout, paymentsEnabled, sha256, randomToken, webhookSignature,
   hypercash, unwrapTransaction, transactionView, buildTransaction, applyTransaction, publicPayment,
 } from '../_lib/checkout.js';
-import { cleanTracking, reportPaidOrder } from '../_lib/utmify.js';
+import { cleanTracking, reportPaidOrder, reportPendingOrder } from '../_lib/utmify.js';
 
 const MAX_BODY = 16 * 1024;
 const IP_LIMIT = 8;     // pedidos por IP a cada 15 minutos
@@ -97,7 +97,8 @@ export async function onRequestPost({ request, env, waitUntil }) {
       await db.prepare("UPDATE checkout_payments SET status = 'UNKNOWN' WHERE id = ?").bind(paymentId).run();
     }
     const saved = await db.prepare('SELECT * FROM checkout_payments WHERE id = ?').bind(paymentId).first();
-    if (saved.status === 'PAID') { const job = reportPaidOrder(env, orderId); if (waitUntil) waitUntil(job); else await job; }
+    const job = saved.status === 'PAID' ? reportPaidOrder(env, orderId) : saved.status === 'WAITING_PAYMENT' ? reportPendingOrder(env, orderId) : null;
+    if (job) { if (waitUntil) waitUntil(job); else await job; }
     return json({ orderId, accessToken, payment: publicPayment(saved) }, 201);
   } catch (err) {
     if (err instanceof HttpError) return json({ error: err.message, ...(err.extra || {}) }, err.status);

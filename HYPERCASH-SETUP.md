@@ -41,8 +41,9 @@ A HyperCash só documenta ambiente de produção. **Todo teste no Preview usa a 
 
 ## UTMify (vendas pagas)
 
-- Só pedidos **pagos** são enviados para a UTMify (`POST https://api.utmify.com.br/api-credentials/orders`), uma vez por pedido.
-- A UTMify repassa a compra para o Pixel da Meta configurado na conta dela.
+- Pix/boleto gerado é enviado uma vez como `waiting_payment`; quando pago, é enviado uma vez como `paid` (`POST https://api.utmify.com.br/api-credentials/orders`). Cartão só é enviado quando pago.
+- A integração da UTMify dentro da HyperCash deve ficar **desligada**, senão as vendas duplicam.
+- A UTMify repassa a compra para o Pixel da Meta configurado na conta dela (configurado para disparar Purchase só em venda aprovada).
 - As UTMs (`utm_*`, `src`, `sck`) do link do anúncio são guardadas no pedido.
 - Variável no Cloudflare (Produção, tipo **Secret**): `UTMIFY_API_TOKEN`. Sem ela, nada é enviado e o checkout funciona normalmente.
 - Se o envio falhar, o pedido fica com `utmify_state = FAILED` e é reenviado na próxima consulta de status ou no próximo webhook.

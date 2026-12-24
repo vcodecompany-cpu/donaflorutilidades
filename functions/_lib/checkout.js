@@ -65,6 +65,7 @@ export const SCHEMA = [
     client_ip TEXT,
     tracking_json TEXT,
     utmify_state TEXT,
+    utmify_pending TEXT,
     utmify_attempt_at TEXT,
     utmify_error TEXT,
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),

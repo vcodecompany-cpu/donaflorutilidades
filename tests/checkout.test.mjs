@@ -531,3 +531,40 @@ test('páginas existentes não mudaram com o terceiro produto', () => {
   assert.equal(/Descascador|descascador-alho/.test(h), false);
   assert.equal(/Descascador|descascador-alho/.test(TEMPLATE), false);
 });
+
+// ---------------- Forma de Silicone ----------------
+test('Forma de Silicone: mesmo preço do Descascador, mas produto independente em tudo', async () => {
+  const { env, g, sent } = withUtmify();
+  for (const [kit, cents] of [[1, 990], [2, 1790], [3, 2490]]) {
+    const r = await (await post(env, body({ product: 'forma-silicone', kit, amount: 1 }))).json();
+    assert.equal(r.payment.amount, cents);
+    const tx = JSON.parse(g.calls.filter((c) => c.init.method === 'POST' && new URL(c.url).pathname === '/api/user/transactions').at(-1).init.body);
+    assert.equal(tx.amount, cents);
+    assert.equal(tx.items[0].externalRef, 'forma-silicone-kit-' + kit);
+    assert.equal(tx.items[0].title, `Forma de Silicone para Congelar Porções — Kit com ${kit} unidade${kit > 1 ? 's' : ''}`);
+    const o = env.DB.db.prepare('SELECT product_id, product_name, quantity, amount FROM checkout_orders WHERE id = ?').get(r.orderId);
+    assert.deepEqual({ ...o }, { product_id: 'forma-silicone', product_name: 'Forma de Silicone para Congelar Porções', quantity: kit, amount: cents });
+  }
+  const d = await (await post(env, body({ product: 'descascador-alho', kit: 3 }))).json();
+  assert.equal(env.DB.db.prepare('SELECT product_id FROM checkout_orders WHERE id = ?').get(d.orderId).product_id, 'descascador-alho');
+  assert.deepEqual(sent.map((s) => s.body.products[0].id), ['forma-silicone-kit-1', 'forma-silicone-kit-2', 'forma-silicone-kit-3', 'descascador-alho-kit-3']);
+});
+
+test('página da Forma de Silicone: conteúdo, cards, avaliações, SEO e nada de outro produto', () => {
+  const h = renderProductPage(TEMPLATE, getProduct('forma-silicone'));
+  assert.match(h, /<h1 id="product-name">Forma de Silicone para Congelar Porções — Prepare, Congele e Use Quando Quiser<\/h1><p>Organize suas refeições com muito mais praticidade!/);
+  for (const p of ['<strong>1 Forma de Silicone</strong><small>Pra facilitar sua rotina</small>', '<strong>R$ 9,90</strong><small>R$ 9,90 cada</small>',
+    '<strong>2 Formas de Silicone</strong><span class="tag">DOBRE A PRATICIDADE</span><small>Uma pra carnes, outra pra molhos</small>', '<strong>R$ 17,90</strong><small>R$ 8,95 cada</small><small class="saving">Economize R$ 1,90</small>',
+    '<strong>3 Formas de Silicone</strong><span class="tag">MELHOR CUSTO-BENEFÍCIO</span><small>Carnes, molhos e temperos sempre à mão</small>', '<strong>R$ 24,90</strong><small>R$ 8,30 cada</small><small class="saving">Economize R$ 4,80</small>']) assert.ok(h.includes(p), p);
+  assert.match(h, /value="2" checked/);
+  const quotes = [...h.matchAll(/<blockquote>([^<]*)<\/blockquote>/g)].map((m) => m[1]);
+  assert.deepEqual(quotes, ['“Congelo carne moída em porção e tiro só o que vou usar. Acabou descongelar o pacote inteiro.”', '“Molho, caldo, feijão — tudo em porção certinha, empilha no freezer e não ocupa espaço.”', '“Desenforma fácil, vai direto pra frigideira. Meal prep da semana resolvido em minutos.”']);
+  const names = [...h.matchAll(/<div class="review-by"><strong>([^<]*)<\/strong>/g)].map((m) => m[1]);
+  assert.deepEqual(names, ['Mariana S. · São Paulo/SP', 'Carla M. · Belo Horizonte/MG', 'Juliana R. · Curitiba/PR']);
+  assert.equal(/Mini Mop|Prensa|Descascador|mini-mop\.webp|modelador-hamburguer|descascador-alho/.test(h), false);
+  assert.match(h, /<link rel="canonical" href="https:\/\/donaflorautilidades\.pages\.dev\/forma-silicone">/);
+  assert.match(h, /og:image" content="https:\/\/donaflorautilidades\.pages\.dev\/forma-silicone\.webp"/);
+  assert.match(h, /og:title" content="Forma de Silicone para Congelar Porções — Prepare, Congele e Use Quando Quiser"/);
+  const d = JSON.parse(h.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
+  assert.equal(d.offers.lowPrice, '9.90'); assert.equal(d.offers.highPrice, '24.90'); assert.equal(d.sku, 'forma-silicone');
+});

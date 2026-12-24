@@ -86,6 +86,37 @@ export const PRODUCTS = Object.freeze({
     ],
     externalRefPrefix: 'descascador-alho-kit-',
   },
+  'forma-silicone': {
+    id: 'forma-silicone',
+    route: '/forma-silicone',
+    name: 'Forma de Silicone para Congelar Porções — Prepare, Congele e Use Quando Quiser',
+    shortName: 'Forma de Silicone para Congelar Porções',
+    unit: ['Forma de Silicone', 'Formas de Silicone'],
+    image: 'forma-silicone.webp',
+    imageSize: [1000, 1000],
+    imageAlt: 'Forma de silicone para congelar porções',
+    description: 'Organize suas refeições com muito mais praticidade! Congele carnes, molhos, caldos e temperos em porções individuais, desenforme com facilidade e utilize apenas o necessário. Menos desperdício, mais organização e agilidade na cozinha.',
+    seo: {
+      title: 'Forma de Silicone para Congelar Porções — Prepare, Congele e Use Quando Quiser | Dona Flora Utilidades',
+      description: 'Organize suas refeições com muito mais praticidade! Congele carnes, molhos, caldos e temperos em porções individuais, desenforme com facilidade e utilize apenas o necessário. Menos desperdício, mais organização e agilidade na cozinha.',
+      ogTitle: 'Forma de Silicone para Congelar Porções — Prepare, Congele e Use Quando Quiser',
+      ogDescription: 'Organize suas refeições com muito mais praticidade! Congele carnes, molhos, caldos e temperos em porções individuais, desenforme com facilidade e utilize apenas o necessário. Menos desperdício, mais organização e agilidade na cozinha.',
+    },
+    // Cards no mesmo estilo dos outros: kit de 1 sem selo, uma linha curta em cada.
+    offers: {
+      1: { amount: 990, title: 'Forma de Silicone para Congelar Porções — Kit com 1 unidade', text: 'Pra facilitar sua rotina' },
+      2: { amount: 1790, title: 'Forma de Silicone para Congelar Porções — Kit com 2 unidades', tag: 'DOBRE A PRATICIDADE', text: 'Uma pra carnes, outra pra molhos' },
+      3: { amount: 2490, title: 'Forma de Silicone para Congelar Porções — Kit com 3 unidades', tag: 'MELHOR CUSTO-BENEFÍCIO', text: 'Carnes, molhos e temperos sempre à mão' },
+    },
+    defaultOffer: 3,
+    // Mesmas clientes e ordem da página principal; textos autorizados para este produto.
+    reviews: [
+      'Congelo carne moída em porção e tiro só o que vou usar. Acabou descongelar o pacote inteiro.',
+      'Molho, caldo, feijão — tudo em porção certinha, empilha no freezer e não ocupa espaço.',
+      'Desenforma fácil, vai direto pra frigideira. Meal prep da semana resolvido em minutos.',
+    ],
+    externalRefPrefix: 'forma-silicone-kit-',
+  },
 });
 
 export const DEFAULT_PRODUCT = 'mini-mop';

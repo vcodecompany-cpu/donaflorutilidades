@@ -7,9 +7,9 @@ from playwright.sync_api import sync_playwright
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = ROOT / 'tests' / 'screens'; OUT.mkdir(exist_ok=True)
 QR = '00020101021226870014br.gov.bcb.pix2565qrcode.exemplo.com.br/pix/v2/abc5204000053039865406059.905802BR6304ABCD'
-PRICES = {'mini-mop': {1: 2990, 2: 4700, 3: 5990}, 'modelador-hamburguer': {1: 3490, 2: 5490, 3: 6990}, 'descascador-alho': {1: 990, 2: 1790, 3: 2490}}
-UNITS = {'mini-mop': ('Mini Mop', 'Mini Mops'), 'modelador-hamburguer': ('Prensa', 'Prensas'), 'descascador-alho': ('Descascador', 'Descascadores')}
-NAMES = {'modelador-hamburguer': 'Prensa de Hambúrguer com Pote', 'descascador-alho': 'Descascador de Alho Prático'}
+PRICES = {'mini-mop': {1: 2990, 2: 4700, 3: 5990}, 'modelador-hamburguer': {1: 3490, 2: 5490, 3: 6990}, 'descascador-alho': {1: 990, 2: 1790, 3: 2490}, 'forma-silicone': {1: 990, 2: 1790, 3: 2490}}
+UNITS = {'mini-mop': ('Mini Mop', 'Mini Mops'), 'modelador-hamburguer': ('Prensa', 'Prensas'), 'descascador-alho': ('Descascador', 'Descascadores'), 'forma-silicone': ('Forma de Silicone', 'Formas de Silicone')}
+NAMES = {'modelador-hamburguer': 'Prensa de Hambúrguer com Pote', 'descascador-alho': 'Descascador de Alho Prático', 'forma-silicone': 'Forma de Silicone para Congelar Porções'}
 
 # As páginas de produto são geradas pelo mesmo código do servidor (functions/_lib/page.js).
 RENDER = """import fs from 'node:fs';
@@ -70,6 +70,8 @@ def page_run(pw, path, viewport, label, product):
         others = [n for k, n in NAMES.items() if k != product] + ['Mini Mop']
         body_text = p.inner_text('body')
         check(f'{label}: nada de outro produto na tela', not any(o in body_text for o in others))
+    if product == 'forma-silicone':
+        check(f'{label}: avaliações da Forma na ordem certa', 'Congelo carne moída em porção' in p.inner_text('section.reviews'))
     if product == 'descascador-alho':
         check(f'{label}: avaliações visíveis com os textos do Descascador', p.is_visible('section.reviews') and 'Descasco alho em segundos' in p.inner_text('section.reviews'))
     check(f'{label}: kit de 3 selecionado e resumo certo', txt(p, '#total') == f'R$ {expected[3]/100:.2f}'.replace('.', ','))
@@ -92,6 +94,7 @@ def page_run(pw, path, viewport, label, product):
 
 with sync_playwright() as pw:
     for vp, label in [({'width': 1366, 'height': 900}, 'desktop'), ({'width': 390, 'height': 844}, 'mobile')]:
+        page_run(pw, '/forma-silicone', vp, label + ' forma', 'forma-silicone')
         page_run(pw, '/descascador-alho', vp, label + ' descascador', 'descascador-alho')
         page_run(pw, '/modelador-hamburguer', vp, label + ' prensa', 'modelador-hamburguer')
         page_run(pw, '/', vp, label + ' mini mop', 'mini-mop')

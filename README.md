@@ -12,6 +12,7 @@ Conectar o repositório, branch main, framework None, sem comando de build, dire
 | Mini Mop Dobrável | `/` | R$ 29,90 | R$ 47,00 | R$ 59,90 |
 | Prensa de Hambúrguer com Pote | `/modelador-hamburguer` | R$ 34,90 | R$ 54,90 | R$ 69,90 |
 | Descascador de Alho Prático | `/descascador-alho` | R$ 9,90 | R$ 17,90 | R$ 24,90 |
+| Forma de Silicone para Congelar Porções | `/forma-silicone` | R$ 9,90 | R$ 17,90 | R$ 24,90 |
 
 - Preços, textos, ofertas e avaliações: `functions/_lib/products.js` (o servidor sempre cobra por esta tabela).
 - A página principal é o `index.html` (Mini Mop). As outras páginas são geradas no servidor a partir dele

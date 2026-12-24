@@ -111,7 +111,7 @@ async function tokenizeCard(card,installments,data){
 }
 // ---- painel ----
 const panel=$('pay-panel');
-function show(view){for(const id of ['pay-pix','pay-boleto','pay-wait','pay-done'])$(id).hidden=!view.includes(id);panel.hidden=false;document.body.style.overflow='hidden';}
+function show(view){for(const id of ['pay-pix','pay-boleto','pay-wait','pay-done'])$(id).hidden=!view.includes(id);panel.querySelector('.pay-box').classList.toggle('is-pix',view.includes('pay-pix'));panel.hidden=false;document.body.style.overflow='hidden';}
 function closePanel(){panel.hidden=true;document.body.style.overflow='';stopPoll();}
 $('pay-close').addEventListener('click',closePanel);
 panel.addEventListener('click',e=>{if(e.target===panel)closePanel();});
@@ -120,8 +120,16 @@ function copy(id,btn,label){const t=$(id);t.select();(navigator.clipboard?.write
 $('pix-copy').addEventListener('click',()=>copy('pix-code','pix-copy','Copiar código Pix'));
 $('boleto-copy').addEventListener('click',()=>copy('boleto-line','boleto-copy','Copiar linha digitável'));
 function done(ok,title,text){stopPoll();$('pay-title').textContent=title;$('pay-sub').textContent='';$('pay-done').classList.toggle('is-error',!ok);$('pay-done-icon').textContent=ok?'✓':'!';$('pay-done-text').textContent=text;show(['pay-done']);}
-function countdown(iso){clearInterval(timer);const end=Date.parse(iso);const el=$('pix-timer');if(!end){el.textContent='';return;}
- const tick=()=>{const s=Math.floor((end-Date.now())/1000);if(s<=0){el.textContent='Este Pix expirou. Feche e gere um novo.';clearInterval(timer);stopPoll();return;}const h=Math.floor(s/3600),m=Math.floor(s%3600/60),ss=s%60;el.textContent='Pague em até '+(h?h+'h ':'')+String(m).padStart(2,'0')+'min '+String(ss).padStart(2,'0')+'s';};tick();timer=setInterval(tick,1000);}
+// Aviso sobre o nome do recebedor que aparece no app do banco ao pagar.
+const PIX_TRUST='No Pix vai aparecer o nome da nossa empresa, responsável pela Loja Dona Flora. É a gente mesmo, pode pagar tranquila.';
+const PIX_WAITING='⏳ Aguardando o pagamento… esta tela muda sozinha quando o Pix cair.';
+function pixStatus(text,expired){const el=$('pix-status');el.textContent=text;el.classList.toggle('is-expired',!!expired);}
+// Sem cronômetro na tela: só avisa quanto tempo o código vale e trata a expiração.
+function pixExpiry(iso){clearInterval(timer);const end=Date.parse(iso);const left=end?end-Date.now():0;
+ const valid=!end?'':left>=50*60e3?(Math.round(left/3600e3)<=1?'O código vale por 1 hora.':'O código vale por '+Math.round(left/3600e3)+' horas.'):left>60e3?'O código vale por mais '+Math.ceil(left/60e3)+' minutos.':'';
+ $('pix-note').textContent=PIX_TRUST+(valid?' '+valid:'');
+ const expire=()=>{if(end&&Date.now()>=end){clearInterval(timer);stopPoll();pixStatus('Este código Pix expirou. Toque em Voltar e gere um novo.',true);$('pix-paid').hidden=true;return true;}return false;};
+ if(!expire())timer=setInterval(expire,15000);}
 function stopPoll(){clearTimeout(poll);poll=null;clearInterval(timer);}
 function showPayment(r){
  current=r;const p=r.payment;$('pay-order').textContent='Pedido '+r.orderId;
@@ -129,10 +137,11 @@ function showPayment(r){
  if(p.status==='REFUSED'){store.clear();return done(false,'Pagamento não aprovado',p.message||'O pagamento foi recusado. Nenhum valor foi cobrado. Você pode tentar de novo.');}
  if(['CANCELED','REFUNDED','CHARGEDBACK'].includes(p.status)){store.clear();return done(false,'Pagamento cancelado','Este pagamento foi cancelado. Se precisar, faça um novo pedido.');}
  if(p.method==='PIX'&&p.pix?.qrcode){
-  $('pay-title').textContent='Pague com Pix';$('pay-sub').textContent='Escaneie o QR Code ou copie o código.';
+  $('pay-title').textContent='Falta só pagar o Pix 💚';$('pay-sub').textContent='';
   try{window.DFQR.toCanvas($('pix-qr'),p.pix.qrcode,{px:220});$('pix-qr').hidden=false;}catch{$('pix-qr').hidden=true;}
-  $('pix-amount').textContent=money(p.amount);$('pix-code').value=p.pix.qrcode;$('pay-wait-text').textContent='Aguardando o pagamento…';
-  show(['pay-pix','pay-wait']);countdown(p.pix.expiresAt);
+  $('pix-amount').textContent=money(p.amount);$('pix-code').value=p.pix.qrcode;
+  pixStatus(PIX_WAITING);$('pix-paid').hidden=false;$('pix-paid').disabled=false;$('pix-paid').textContent='Já paguei';
+  show(['pay-pix']);pixExpiry(p.pix.expiresAt);
  }else if(p.method==='BOLETO'&&(p.boleto?.digitableLine||p.boleto?.url)){
   $('pay-title').textContent='Boleto gerado';$('pay-sub').textContent='Pague no app do banco ou na lotérica. A compensação leva até 3 dias úteis.';
   $('boleto-amount').textContent=money(p.amount);$('boleto-line').value=p.boleto.digitableLine||'';$('boleto-copy').hidden=!p.boleto.digitableLine;
@@ -147,13 +156,20 @@ function showPayment(r){
 }
 function schedulePoll(ms){clearTimeout(poll);poll=setTimeout(checkStatus,ms);}
 async function checkStatus(){
- if(!current||panel.hidden)return;
+ if(!current||panel.hidden)return false;
  try{const r=await fetch('/api/orders/'+encodeURIComponent(current.orderId),{cache:'no-store',headers:{Authorization:'Bearer '+current.accessToken}});
   if(r.ok){const d=await r.json();const prev=current.payment.status;current={...current,payment:{...current.payment,...d.payment}};store.set(current);
-   if(d.payment.approved||['REFUSED','CANCELED','REFUNDED','CHARGEDBACK'].includes(d.payment.status)||prev!==d.payment.status&&!(d.payment.method==='PIX'||d.payment.method==='BOLETO'))return showPayment(current);}
+   if(d.payment.approved||['REFUSED','CANCELED','REFUNDED','CHARGEDBACK'].includes(d.payment.status)||prev!==d.payment.status&&!(d.payment.method==='PIX'||d.payment.method==='BOLETO')){showPayment(current);return true;}}
  }catch{}
  schedulePoll(current.payment.method==='BOLETO'?30000:current.payment.method==='PIX'?5000:3000);
+ return false;
 }
+// "Já paguei": confere na hora; se o banco ainda não confirmou, avisa e segue esperando sozinho.
+$('pix-paid').addEventListener('click',async()=>{const b=$('pix-paid');if(b.disabled)return;b.disabled=true;b.textContent='Verificando…';
+ const changed=await checkStatus();if(changed)return;
+ pixStatus('Ainda não recebemos a confirmação do banco. Às vezes leva alguns segundos — esta tela muda sozinha quando o Pix cair.');
+ setTimeout(()=>{b.disabled=false;b.textContent='Já paguei';},5000);});
+$('pix-back').addEventListener('click',closePanel);
 // ---- UTMs (vendas pagas são enviadas pelo servidor para a UTMify) ----
 const TRACK_KEYS=['src','sck','utm_source','utm_campaign','utm_medium','utm_content','utm_term','utm_id','fbclid'];
 function tracking(){let saved={};try{saved=JSON.parse(sessionStorage.getItem('df-utms')||'{}')||{};}catch{}

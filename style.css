@@ -56,3 +56,27 @@ button[disabled]{opacity:.65;cursor:progress}
 
 /* Correção: o botão "Alterar" ocupava 100% da largura e espremia o endereço encontrado pelo CEP */
 .address-summary button{width:auto}
+
+/* Painel do Pix (v25) */
+.pay-box.is-pix{padding:26px 22px 16px}.pay-box.is-pix .pay-close,.pay-box.is-pix #pay-sub{display:none}
+.pay-box.is-pix #pay-title{font-size:24px;margin:0 0 4px}
+.pix-total{margin:0 0 16px;color:#5f645d;font-size:16px}.pix-total strong{color:#252923}
+.pix-steps{list-style:none;counter-reset:pix;padding:0;margin:0 0 16px;text-align:left;font-size:16px;line-height:1.45;color:#252923}
+.pix-steps li{counter-increment:pix;margin:3px 0}.pix-steps li::before{content:counter(pix) ". ";font-weight:800}
+.pix-copy{display:block;width:100%;font-size:20px;font-weight:900;padding:16px;border-radius:14px}
+.pix-code{display:block;width:100%;margin:12px 0 0;border:2px dashed #b9cdb5;border-radius:12px;padding:10px 12px;font:12.5px/1.4 ui-monospace,monospace;resize:none;word-break:break-all;background:#f6f8f3;color:#3b4239;height:76px}
+.pix-qr-wrap{margin:14px 0 0}.pix-qr-wrap p{margin:0 0 6px;font-size:13px;color:#6b7068}
+.pix-qr-wrap #pix-qr{width:180px;height:180px;margin:0 auto}
+.pix-paid{display:block;width:100%;margin-top:14px;background:#fff;color:var(--green);border:2px solid var(--green);box-shadow:none;font-size:17px;font-weight:800;padding:13px;border-radius:14px}
+.pix-paid:disabled{opacity:.6;cursor:default}
+.pix-status{margin:14px 0 0;padding:14px 12px;border-radius:12px;background:#e9f6ec;border:1px solid #c3e4cb;color:#1f7a43;font-weight:800;font-size:15px;line-height:1.4}
+.pix-status.is-expired{background:#fcebe8;border-color:#efb4aa;color:#a92e22}
+.pix-note{margin:12px 0 0;font-size:13.5px;line-height:1.5;color:#6b7068}
+.pix-back{display:block;width:auto;margin:10px auto 0;background:none;box-shadow:none;color:#6b7068;font-size:15px;font-weight:800;padding:8px 18px}
+@media(max-width:720px){.pix-qr-wrap{display:none}.pay-box.is-pix{padding:22px 18px calc(14px + env(safe-area-inset-bottom))}.pay-box.is-pix #pay-title{font-size:22px}.pix-steps{font-size:15px}}
+#pay-pix .pix-copy{margin-top:0;background:#e4b36a;color:#243029;box-shadow:0 3px 0 #b58a55;font-family:Nunito,sans-serif;font-size:20px;font-weight:900;padding:16px;border-radius:14px}
+#pay-pix .pix-copy:hover{background:#e1b47e}
+#pay-pix .pix-paid{margin-top:14px;background:#fff;color:var(--green);border:2px solid var(--green);box-shadow:none;font-family:Nunito,sans-serif;font-size:17px;font-weight:800;padding:13px;border-radius:14px}
+#pay-pix .pix-paid:hover{background:#f1f6f0}
+#pay-pix .pix-back{margin:10px auto 0;background:none;box-shadow:none;color:#6b7068;font-family:Nunito,sans-serif;font-size:15px;font-weight:800;padding:8px 18px;width:auto}
+#pay-pix .pix-back:hover{background:none;color:var(--green)}

@@ -1,7 +1,7 @@
 """Teste no navegador da página da Prensa (/modelador-hamburguer) e do Mini Mop com vários produtos.
 API e SDK simulados: nenhuma cobrança real. Rodar: python3 tests/browser_products_test.py
 (precisa de node, playwright e chrome)"""
-import json, pathlib, subprocess, threading, http.server, functools
+import json, pathlib, subprocess, threading, http.server, functools, datetime
 from playwright.sync_api import sync_playwright
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -57,7 +57,7 @@ def page_run(pw, path, viewport, label, product):
     def on_checkout(r):
         body = json.loads(r.request.post_data); posted.append(body)
         amount = PRICES[body.get('product', 'mini-mop')][body['kit']]
-        r.fulfill(status=201, json={'orderId': 'DFTEST01ABC', 'accessToken': 'a' * 43, 'payment': {'method': 'PIX', 'status': 'WAITING_PAYMENT', 'amount': amount, 'approved': False, 'pix': {'qrcode': QR, 'expiresAt': '2099-01-01T00:00:00Z'}}})
+        r.fulfill(status=201, json={'orderId': 'DFTEST01ABC', 'accessToken': 'a' * 43, 'payment': {'method': 'PIX', 'status': 'WAITING_PAYMENT', 'amount': amount, 'approved': False, 'pix': {'qrcode': QR, 'expiresAt': (datetime.datetime.utcnow() + datetime.timedelta(minutes=59, seconds=50)).strftime('%Y-%m-%dT%H:%M:%SZ')}}})
     p.route('**/api/checkout', on_checkout)
     p.route('**/api/orders/**', lambda r: r.fulfill(json={'orderId': 'DFTEST01ABC', 'payment': {'method': 'PIX', 'status': 'WAITING_PAYMENT', 'amount': 1, 'approved': False}}))
 
@@ -85,7 +85,13 @@ def page_run(pw, path, viewport, label, product):
     check(f'{label}: checkout envia o produto certo', sent.get('product') == product and sent.get('kit') == 3 and 'amount' not in sent)
     check(f'{label}: UTMs e fbclid vão junto', (sent.get('tracking') or {}).get('utm_campaign') == 'camp-' + product and sent['tracking'].get('fbclid') == 'XYZ')
     check(f'{label}: config pedida para o produto certo', configs and configs[-1].endswith('product=' + product))
-    check(f'{label}: QR Code do Pix na tela', p.is_visible('#pix-qr') and txt(p, '#pix-amount') == f'R$ {expected[3]/100:.2f}'.replace('.', ','))
+    mobile = viewport['width'] < 700
+    check(f'{label}: painel do Pix com valor, código e botões', p.is_visible('#pix-copy') and p.is_visible('#pix-paid') and p.is_visible('#pix-back') and txt(p, '#pix-amount') == f'R$ {expected[3]/100:.2f}'.replace('.', ',') and p.input_value('#pix-code') == QR)
+    check(f'{label}: título e aviso de confiança', txt(p, '#pay-title') == 'Falta só pagar o Pix 💚' and 'É a gente mesmo, pode pagar tranquila. O código vale por 1 hora.' in txt(p, '#pix-note'))
+    check(f'{label}: sem cronômetro na tela', 'Pague em até' not in p.inner_text('#pay-panel'))
+    check(f'{label}: QR Code só no computador', p.is_visible('#pix-qr') != mobile)
+    p.click('#pix-paid'); p.wait_for_timeout(600)
+    check(f'{label}: "Já paguei" confere e avisa que ainda não caiu', 'Ainda não recebemos a confirmação' in txt(p, '#pix-status'))
     check(f'{label}: sem erros de JavaScript', not errors)
     if not viewport['width'] < 700:
         p.reload(); p.wait_for_timeout(400)

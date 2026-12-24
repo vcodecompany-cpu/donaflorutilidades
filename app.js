@@ -152,6 +152,12 @@ async function checkStatus(){
  }catch{}
  schedulePoll(current.payment.method==='BOLETO'?30000:current.payment.method==='PIX'?5000:3000);
 }
+// ---- UTMs (vendas pagas são enviadas pelo servidor para a UTMify) ----
+const TRACK_KEYS=['src','sck','utm_source','utm_campaign','utm_medium','utm_content','utm_term'];
+function tracking(){let saved={};try{saved=JSON.parse(sessionStorage.getItem('df-utms')||'{}')||{};}catch{}
+ const q=new URLSearchParams(location.search),out={};for(const k of TRACK_KEYS){const v=q.get(k)||saved[k];out[k]=v?String(v).slice(0,300):null;}
+ try{sessionStorage.setItem('df-utms',JSON.stringify(out));}catch{}return out;}
+tracking();
 // ---- envio ----
 function formData(){return{customer:{name:$('name').value.trim(),email:$('email').value.trim(),phone:digitsOnly($('phone').value),cpf:digitsOnly($('cpf').value)},address:{cep:digitsOnly($('cep').value),street:$('street').value.trim(),number:$('number').value.trim(),complement:$('complement').value.trim(),district:$('district').value.trim(),city:$('city').value.trim(),state:$('state').value.trim().toUpperCase()}};}
 $('checkout').addEventListener('submit',async e=>{
@@ -167,7 +173,7 @@ $('checkout').addEventListener('submit',async e=>{
   await loadConfig();
   if(!config?.enabled){notice('Pagamento ainda não disponível. Nenhuma cobrança foi criada.');return;}
   if(!config.methods.includes(apiMethod)){notice(apiMethod==='BOLETO'?'Boleto indisponível no momento. Pague com Pix ou cartão.':'Forma de pagamento indisponível no momento.');return;}
-  const data=formData(),body={kit:product.kits[selected].qty,method:apiMethod,...data};
+  const data=formData(),body={kit:product.kits[selected].qty,method:apiMethod,...data,tracking:tracking()};
   if(apiMethod==='CREDIT_CARD'){
    let card;try{card=readCard();}catch(err){notice(err.message);return;}
    const installments=Number(cc.inst.value)||1;

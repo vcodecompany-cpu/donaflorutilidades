@@ -1,10 +1,11 @@
 // GET /api/orders/:id  (header Authorization: Bearer <accessToken>)
 // Consulta o status do pagamento. Quando ainda está em aberto, confirma direto na API da HyperCash.
 import { HttpError, json, ensureSchema, sha256, timingSafeEqual, isOpen, hypercash, unwrapTransaction, applyTransaction, publicPayment, paymentsEnabled } from '../../_lib/checkout.js';
+import { reportPaidOrder } from '../../_lib/utmify.js';
 
 const RECHECK_MS = 4000;
 
-export async function onRequestGet({ request, env, params }) {
+export async function onRequestGet({ request, env, params, waitUntil }) {
   try {
     if (!env.DB) throw new HttpError(503, 'Indisponível.');
     const id = String(params.id || '');
@@ -30,6 +31,8 @@ export async function onRequestGet({ request, env, params }) {
       }
       payment = await env.DB.prepare('SELECT * FROM checkout_payments WHERE id = ?').bind(payment.id).first();
     }
+    // Pago: garante o envio da venda para a UTMify (só envia uma vez; reenvia se a anterior falhou).
+    if (payment.status === 'PAID') { const job = reportPaidOrder(env, id); if (waitUntil) waitUntil(job); else await job; }
     return json({ orderId: id, payment: publicPayment(payment) });
   } catch (err) {
     if (err instanceof HttpError) return json({ error: err.message }, err.status);

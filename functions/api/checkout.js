@@ -4,12 +4,13 @@ import {
   HttpError, json, ensureSchema, validateCheckout, paymentsEnabled, sha256, randomToken, webhookSignature,
   hypercash, unwrapTransaction, transactionView, buildTransaction, applyTransaction, publicPayment,
 } from '../_lib/checkout.js';
+import { cleanTracking, reportPaidOrder } from '../_lib/utmify.js';
 
 const MAX_BODY = 16 * 1024;
 const IP_LIMIT = 8;     // pedidos por IP a cada 15 minutos
 const CPF_CARD_LIMIT = 4; // tentativas de cartão por CPF a cada hora (contra teste de cartões)
 
-export async function onRequestPost({ request, env }) {
+export async function onRequestPost({ request, env, waitUntil }) {
   try {
     if (!paymentsEnabled(env)) throw new HttpError(503, 'Pagamento ainda não disponível. Nenhuma cobrança foi criada.');
     const origin = request.headers.get('Origin');
@@ -54,9 +55,9 @@ export async function onRequestPost({ request, env }) {
 
     try {
       await db.batch([
-        db.prepare(`INSERT INTO checkout_orders (id, idempotency_hash, access_hash, kit, amount, method, installments, customer_name, customer_email, customer_phone, customer_cpf, shipping_json, ip_hash)
-          VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(orderId, idemHash, await sha256('acc:' + accessToken), v.kit, v.amount, v.method, v.installments,
-          v.customer.name, v.customer.email, v.customer.phone, v.customer.cpf, JSON.stringify(v.address), ipHash),
+        db.prepare(`INSERT INTO checkout_orders (id, idempotency_hash, access_hash, kit, amount, method, installments, customer_name, customer_email, customer_phone, customer_cpf, shipping_json, ip_hash, client_ip, tracking_json)
+          VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(orderId, idemHash, await sha256('acc:' + accessToken), v.kit, v.amount, v.method, v.installments,
+          v.customer.name, v.customer.email, v.customer.phone, v.customer.cpf, JSON.stringify(v.address), ipHash, ip ? ip.slice(0, 64) : null, JSON.stringify(cleanTracking(body.tracking))),
         db.prepare("INSERT INTO checkout_payments (id, order_id, method, amount, status) VALUES (?,?,?,?, 'CREATING')").bind(paymentId, orderId, v.method, v.amount),
       ]);
     } catch (err) {
@@ -96,6 +97,7 @@ export async function onRequestPost({ request, env }) {
       await db.prepare("UPDATE checkout_payments SET status = 'UNKNOWN' WHERE id = ?").bind(paymentId).run();
     }
     const saved = await db.prepare('SELECT * FROM checkout_payments WHERE id = ?').bind(paymentId).first();
+    if (saved.status === 'PAID') { const job = reportPaidOrder(env, orderId); if (waitUntil) waitUntil(job); else await job; }
     return json({ orderId, accessToken, payment: publicPayment(saved) }, 201);
   } catch (err) {
     if (err instanceof HttpError) return json({ error: err.message, ...(err.extra || {}) }, err.status);

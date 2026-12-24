@@ -275,3 +275,93 @@ test('origem diferente é bloqueada', async () => {
   const res = await checkout({ env, request: new Request(ORIGIN + '/api/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'https://site-malicioso.com' }, body: JSON.stringify(body()) }) });
   assert.equal(res.status, 403); assert.equal(g.calls.length, 0);
 });
+
+// ---------------- UTMify: só vendas pagas, uma vez ----------------
+function withUtmify(over = {}, utmifyStatus = 200) {
+  const { env, g } = setup({ UTMIFY_API_TOKEN: 'utm_test_token', ...over });
+  const sent = [];
+  const gw = env.__fetch;
+  env.__fetch = async (url, init) => {
+    if (String(url).startsWith('https://api.utmify.com.br/')) {
+      sent.push({ headers: init.headers, body: JSON.parse(init.body) });
+      const st = typeof utmifyStatus === 'function' ? utmifyStatus() : utmifyStatus;
+      return new Response('{}', { status: st });
+    }
+    return gw(url, init);
+  };
+  return { env, g, sent };
+}
+const pay = (g, providerId) => { const tx = g.txs.get(providerId); tx.status = 'PAID'; tx.paidAt = '2026-12-24T08:43:37.000Z'; };
+
+test('UTMify: Pix gerado (não pago) não é enviado', async () => {
+  const { env, sent } = withUtmify();
+  const r = await (await post(env, body({ tracking: { utm_source: 'FB', utm_campaign: 'natal|123' } }))).json();
+  await status(env, r.orderId, r.accessToken);
+  assert.equal(sent.length, 0);
+});
+
+test('UTMify: Pix pago é enviado uma única vez, com UTMs e no formato da documentação', async () => {
+  const { env, g, sent } = withUtmify();
+  const r = await (await post(env, body({ tracking: { utm_source: 'FB', utm_campaign: 'natal|123', utm_medium: 'ads', foo: 'x' } }), '177.10.20.30')).json();
+  const p = paymentRow(env, r.orderId);
+  pay(g, p.provider_id);
+  env.DB.db.prepare("UPDATE checkout_payments SET last_checked_at = NULL").run();
+  await status(env, r.orderId, r.accessToken);
+  await hook(env, p.id, { objectId: p.provider_id, data: { id: p.provider_id, status: 'PAID' } });
+  await status(env, r.orderId, r.accessToken);
+  assert.equal(sent.length, 1);
+  const o = sent[0].body;
+  assert.equal(sent[0].headers['x-api-token'], 'utm_test_token');
+  assert.equal(o.status, 'paid');
+  assert.equal(o.paymentMethod, 'pix');
+  assert.equal(o.orderId, r.orderId);
+  assert.match(o.createdAt, /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
+  assert.equal(o.approvedDate, '2026-12-24 08:43:37');
+  assert.equal(o.refundedAt, null);
+  assert.deepEqual(o.products, [{ id: 'mini-mop-kit-3', name: 'Mini Mop Dobrável — Kit com 3 unidades', planId: null, planName: null, quantity: 1, priceInCents: 5990 }]);
+  assert.deepEqual(o.commission, { totalPriceInCents: 5990, gatewayFeeInCents: 0, userCommissionInCents: 5990 });
+  assert.deepEqual(o.trackingParameters, { src: null, sck: null, utm_source: 'FB', utm_campaign: 'natal|123', utm_medium: 'ads', utm_content: null, utm_term: null });
+  assert.equal(o.customer.document, '52998224725');
+  assert.equal(o.customer.ip, '177.10.20.30');
+  const row = env.DB.db.prepare('SELECT utmify_state, client_ip FROM checkout_orders WHERE id = ?').get(r.orderId);
+  assert.equal(row.utmify_state, 'SENT');
+  assert.equal(row.client_ip, null, 'IP apagado depois do envio');
+});
+
+test('UTMify: falha no envio é tentada de novo depois, sem duplicar', async () => {
+  let st = 500;
+  const { env, g, sent } = withUtmify({}, () => st);
+  const r = await (await post(env, body())).json();
+  const p = paymentRow(env, r.orderId);
+  pay(g, p.provider_id);
+  await hook(env, p.id, { objectId: p.provider_id, data: { id: p.provider_id, status: 'PAID' } });
+  assert.equal(sent.length, 1);
+  assert.equal(env.DB.db.prepare('SELECT utmify_state FROM checkout_orders').get().utmify_state, 'FAILED');
+  st = 200;
+  await status(env, r.orderId, r.accessToken);
+  await status(env, r.orderId, r.accessToken);
+  assert.equal(sent.length, 2);
+  assert.equal(env.DB.db.prepare('SELECT utmify_state FROM checkout_orders').get().utmify_state, 'SENT');
+});
+
+test('UTMify: cartão aprovado na hora é enviado; recusado não', async () => {
+  const { env, g, sent } = withUtmify();
+  g.next = (b) => { const tx = { id: 'tx_ok', amount: b.amount, status: 'PAID', metadata: b.metadata }; g.txs.set('tx_ok', tx); return Response.json(tx); };
+  const ok = await post(env, body({ method: 'CREDIT_CARD', card: { token: 'card_ok', installments: 1 } }));
+  assert.equal((await ok.json()).payment.approved, true);
+  g.next = (b) => { const tx = { id: 'tx_no', amount: b.amount, status: 'REFUSED' }; g.txs.set('tx_no', tx); return Response.json(tx); };
+  await post(env, body({ method: 'CREDIT_CARD', card: { token: 'card_no', installments: 1 } }));
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].body.paymentMethod, 'credit_card');
+});
+
+test('UTMify: sem token configurado, nada é enviado e o pagamento segue normal', async () => {
+  const { env, g, sent } = withUtmify({ UTMIFY_API_TOKEN: '' });
+  const r = await (await post(env, body())).json();
+  const p = paymentRow(env, r.orderId);
+  pay(g, p.provider_id);
+  const res = await hook(env, p.id, { objectId: p.provider_id, data: { id: p.provider_id, status: 'PAID' } });
+  assert.equal(res.status, 200);
+  assert.equal(sent.length, 0);
+  assert.equal(paymentRow(env, r.orderId).status, 'PAID');
+});

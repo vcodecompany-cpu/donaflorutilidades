@@ -38,3 +38,12 @@ A HyperCash só documenta ambiente de produção. **Todo teste no Preview usa a 
 - Confirmar com a HyperCash: formato exato da resposta de criação, se existe assinatura de webhook, campos do boleto e se há modo de teste.
 - Fazer pelo menos um Pix e um cartão reais aprovados no Preview.
 - Só então definir `PAYMENTS_ENABLED=true` em Production e fazer o merge na `main`.
+
+## UTMify (vendas pagas)
+
+- Só pedidos **pagos** são enviados para a UTMify (`POST https://api.utmify.com.br/api-credentials/orders`), uma vez por pedido.
+- A UTMify repassa a compra para o Pixel da Meta configurado na conta dela.
+- As UTMs (`utm_*`, `src`, `sck`) do link do anúncio são guardadas no pedido.
+- Variável no Cloudflare (Produção, tipo **Secret**): `UTMIFY_API_TOKEN`. Sem ela, nada é enviado e o checkout funciona normalmente.
+- Se o envio falhar, o pedido fica com `utmify_state = FAILED` e é reenviado na próxima consulta de status ou no próximo webhook.
+- Banco: colunas novas em `migrations/0003_utmify.sql` (já aplicadas no donaflora-db).

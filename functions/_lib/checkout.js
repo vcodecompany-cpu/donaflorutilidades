@@ -62,6 +62,11 @@ export const SCHEMA = [
     customer_cpf TEXT NOT NULL,
     shipping_json TEXT NOT NULL,
     ip_hash TEXT,
+    client_ip TEXT,
+    tracking_json TEXT,
+    utmify_state TEXT,
+    utmify_attempt_at TEXT,
+    utmify_error TEXT,
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
     updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
   )`,

@@ -5,8 +5,9 @@
 //  3) valor, id da transação e id do pedido são conferidos antes de atualizar o banco;
 //  4) eventos repetidos são ignorados (idempotência).
 import { json, ensureSchema, webhookSignature, timingSafeEqual, hypercash, unwrapTransaction, applyTransaction, normalizeStatus, sha256 } from '../../_lib/checkout.js';
+import { reportPaidOrder } from '../../_lib/utmify.js';
 
-export async function onRequestPost({ request, env }) {
+export async function onRequestPost({ request, env, waitUntil }) {
   const ok = () => json({ received: true });
   try {
     if (!env.DB || !env.HYPERCASH_SECRET_KEY) return json({ error: 'unavailable' }, 503);
@@ -39,6 +40,7 @@ export async function onRequestPost({ request, env }) {
     catch (err) { result = { changed: false, status: 'REJECTED:' + (err && err.message) }; }
     await env.DB.prepare('INSERT OR IGNORE INTO checkout_webhook_events (id, provider_id, reported_status, result) VALUES (?,?,?,?)')
       .bind(eventId, payment.provider_id, reportedStatus, String(result.status).slice(0, 80)).run();
+    if (result.status === 'PAID') { const job = reportPaidOrder(env, payment.order_id); if (waitUntil) waitUntil(job); else await job; }
     return ok();
   } catch (err) {
     console.error('webhook_error', err && err.message);

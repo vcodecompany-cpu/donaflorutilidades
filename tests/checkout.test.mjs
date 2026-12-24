@@ -513,8 +513,11 @@ test('página do Descascador: conteúdo, preços, avaliações ocultas e nada de
   assert.match(h, /<h1 id="product-name">Descascador de Alho Prático — Corte e Descasque sem Cheiro nas Mãos<\/h1><p>Chega de perder tempo descascando alho!/);
   for (const p of ['R$ 9,90', 'R$ 17,90', 'R$ 24,90', 'R$ 8,95 cada', 'R$ 8,30 cada', 'Economize R$ 1,90', 'Economize R$ 4,80']) assert.ok(h.includes(p), p);
   assert.match(h, /value="2" checked/);
-  assert.match(h, /<section class="reviews" hidden style="display:none"/);
-  assert.equal((h.match(/<blockquote>[^<]+<\/blockquote>/g) || []).length, 0, 'sem depoimentos de outro produto');
+  assert.equal(h.includes('<section class="reviews" hidden'), false);
+  const quotes = [...h.matchAll(/<blockquote>([^<]*)<\/blockquote>/g)].map((m) => m[1]);
+  assert.deepEqual(quotes, ['“Descasco alho em segundos e a mão não fica com cheiro. Virou meu queridinho da cozinha.”', '“Corta a pontinha e já descasca, sem faca, sem bagunça. Prático demais.”', '“Comprei achando que era besteira, hoje não cozinho sem. Até cebolinha ele apara.”']);
+  const names = [...h.matchAll(/<div class="review-by"><strong>([^<]*)<\/strong>/g)].map((m) => m[1]);
+  assert.deepEqual(names, ['Mariana S. · São Paulo/SP', 'Carla M. · Belo Horizonte/MG', 'Juliana R. · Curitiba/PR']);
   assert.equal(/Mini Mop|mini-mop\.webp|Prensa|modelador-hamburguer/.test(h), false);
   assert.match(h, /<link rel="canonical" href="https:\/\/donaflorautilidades\.pages\.dev\/descascador-alho">/);
   assert.match(h, /og:image" content="https:\/\/donaflorautilidades\.pages\.dev\/descascador-alho\.webp"/);

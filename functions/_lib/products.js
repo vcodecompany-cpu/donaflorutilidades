@@ -78,8 +78,12 @@ export const PRODUCTS = Object.freeze({
       3: { amount: 2490, title: 'Descascador de Alho Prático — Kit com 3 unidades', tag: 'MELHOR CUSTO-BENEFÍCIO', text: 'Pra sua cozinha e pra presentear a família' },
     },
     defaultOffer: 3,
-    // Avaliações: aguardando os textos autorizados. Sem textos, a seção fica oculta.
-    reviews: null,
+    // Mesmas clientes e ordem da página principal; textos autorizados para este produto.
+    reviews: [
+      'Descasco alho em segundos e a mão não fica com cheiro. Virou meu queridinho da cozinha.',
+      'Corta a pontinha e já descasca, sem faca, sem bagunça. Prático demais.',
+      'Comprei achando que era besteira, hoje não cozinho sem. Até cebolinha ele apara.',
+    ],
     externalRefPrefix: 'descascador-alho-kit-',
   },
 });

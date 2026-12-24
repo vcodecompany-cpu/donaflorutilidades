@@ -71,7 +71,7 @@ def page_run(pw, path, viewport, label, product):
         body_text = p.inner_text('body')
         check(f'{label}: nada de outro produto na tela', not any(o in body_text for o in others))
     if product == 'descascador-alho':
-        check(f'{label}: avaliações ocultas até chegarem os textos', not p.is_visible('section.reviews'))
+        check(f'{label}: avaliações visíveis com os textos do Descascador', p.is_visible('section.reviews') and 'Descasco alho em segundos' in p.inner_text('section.reviews'))
     check(f'{label}: kit de 3 selecionado e resumo certo', txt(p, '#total') == f'R$ {expected[3]/100:.2f}'.replace('.', ','))
     for i, q in enumerate([1, 2, 3]):
         p.click(f'#kits label:nth-child({i+1})'); p.wait_for_timeout(50)

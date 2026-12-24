@@ -35,10 +35,10 @@ export const PRODUCTS = Object.freeze({
     imageAlt: 'Prensa de hambúrguer com pote',
     description: 'Prepare hambúrgueres uniformes em segundos, empilhe com os discos separadores e armazene diretamente no pote. Mais praticidade na cozinha e hambúrgueres caseiros sempre à mão!',
     seo: {
-      title: 'Prensa de Hambúrguer com Pote com Frete Grátis | Dona Flora Utilidades',
-      description: 'Prensa de Hambúrguer com Pote: modele hambúrgueres iguais em segundos, empilhe com os discos separadores e congele sem bagunça. Kits a partir de R$ 34,90 com frete grátis.',
-      ogTitle: 'Prensa de Hambúrguer com Pote | Dona Flora Utilidades',
-      ogDescription: 'Modele, empilhe e congele hambúrgueres caseiros sem bagunça. Conheça nossos kits com frete grátis.',
+      title: 'Prensa de Hambúrguer com Pote — Modele, Empilhe e Congele sem Bagunça | Dona Flora Utilidades',
+      description: 'Prepare hambúrgueres uniformes em segundos, empilhe com os discos separadores e armazene diretamente no pote. Mais praticidade na cozinha e hambúrgueres caseiros sempre à mão!',
+      ogTitle: 'Prensa de Hambúrguer com Pote — Modele, Empilhe e Congele sem Bagunça',
+      ogDescription: 'Prepare hambúrgueres uniformes em segundos, empilhe com os discos separadores e armazene diretamente no pote. Mais praticidade na cozinha e hambúrgueres caseiros sempre à mão!',
     },
     offers: {
       1: { amount: 3490, title: 'Prensa de Hambúrguer com Pote — Kit com 1 unidade', text: 'Pra experimentar' },

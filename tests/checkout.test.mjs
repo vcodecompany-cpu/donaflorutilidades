@@ -433,10 +433,12 @@ const TEMPLATE = readFileSync(new URL('../index.html', import.meta.url), 'utf8')
 
 test('página da Prensa: conteúdo, preços, SEO e nada do Mini Mop', () => {
   const h = renderProductPage(TEMPLATE, getProduct('modelador-hamburguer'));
-  assert.match(h, /<title>Prensa de Hambúrguer com Pote com Frete Grátis/);
+  assert.match(h, /<title>Prensa de Hambúrguer com Pote — Modele, Empilhe e Congele sem Bagunça \| Dona Flora Utilidades<\/title>/);
   assert.match(h, /<link rel="canonical" href="https:\/\/donaflorautilidades\.pages\.dev\/modelador-hamburguer">/);
   assert.match(h, /og:image" content="https:\/\/donaflorautilidades\.pages\.dev\/modelador-hamburguer\.webp"/);
-  assert.match(h, /og:title" content="Prensa de Hambúrguer com Pote \| Dona Flora Utilidades"/);
+  assert.match(h, /og:title" content="Prensa de Hambúrguer com Pote — Modele, Empilhe e Congele sem Bagunça"/);
+  assert.match(h, /og:description" content="Prepare hambúrgueres uniformes em segundos[^"]*sempre à mão!"/);
+  assert.match(h, /<meta name="description" content="Prepare hambúrgueres uniformes em segundos[^"]*sempre à mão!">/);
   assert.match(h, /<h1 id="product-name">Prensa de Hambúrguer com Pote — Modele, Empilhe e Congele sem Bagunça<\/h1>/);
   for (const p of ['R$ 34,90', 'R$ 54,90', 'R$ 69,90', 'R$ 27,45 cada', 'R$ 23,30 cada', 'Economize R$ 14,90', 'Economize R$ 34,80', '<small>Pra experimentar</small>']) assert.ok(h.includes(p), p);
   assert.match(h, /value="2" checked/);

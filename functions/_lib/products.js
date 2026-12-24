@@ -41,9 +41,9 @@ export const PRODUCTS = Object.freeze({
       ogDescription: 'Modele, empilhe e congele hambúrgueres caseiros sem bagunça. Conheça nossos kits com frete grátis.',
     },
     offers: {
-      1: { amount: 3490, title: 'Prensa de Hambúrguer com Pote — Kit com 1 unidade', tag: 'PRA EXPERIMENTAR', text: 'Mais praticidade para preparar seus hambúrgueres caseiros.' },
-      2: { amount: 4990, title: 'Prensa de Hambúrguer com Pote — Kit com 2 unidades', tag: 'PRA CASA E PRO CHURRASCO', text: 'Prepare e armazene ainda mais hambúrgueres de uma só vez.', extra: 'Por apenas R$ 15,00 a mais' },
-      3: { amount: 6490, title: 'Prensa de Hambúrguer com Pote — Kit com 3 unidades', tag: 'MELHOR CUSTO-BENEFÍCIO', text: 'Pra casa, pra reunir a família e pra presentear.', extra: 'Por apenas R$ 15,00 a mais que o kit de 2' },
+      1: { amount: 3490, title: 'Prensa de Hambúrguer com Pote — Kit com 1 unidade', text: 'Pra experimentar' },
+      2: { amount: 5490, title: 'Prensa de Hambúrguer com Pote — Kit com 2 unidades', tag: 'PRA CASA E PRO CHURRASCO', text: 'Por só R$ 20,00 a mais' },
+      3: { amount: 6990, title: 'Prensa de Hambúrguer com Pote — Kit com 3 unidades', tag: 'MELHOR CUSTO-BENEFÍCIO', text: 'Pra casa, pra família e até pra presentear' },
     },
     defaultOffer: 3,
     // Mesmas clientes e ordem da página principal; textos autorizados para este produto.

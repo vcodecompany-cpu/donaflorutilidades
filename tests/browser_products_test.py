@@ -7,7 +7,7 @@ from playwright.sync_api import sync_playwright
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = ROOT / 'tests' / 'screens'; OUT.mkdir(exist_ok=True)
 QR = '00020101021226870014br.gov.bcb.pix2565qrcode.exemplo.com.br/pix/v2/abc5204000053039865406059.905802BR6304ABCD'
-PRICES = {'mini-mop': {1: 2990, 2: 4700, 3: 5990}, 'modelador-hamburguer': {1: 3490, 2: 4990, 3: 6490}}
+PRICES = {'mini-mop': {1: 2990, 2: 4700, 3: 5990}, 'modelador-hamburguer': {1: 3490, 2: 5490, 3: 6990}}
 
 # A página da Prensa é gerada pelo mesmo código do servidor (functions/_lib/page.js).
 RENDER = """import fs from 'node:fs';

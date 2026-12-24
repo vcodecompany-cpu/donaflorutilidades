@@ -378,7 +378,7 @@ test('UTMify: sem token configurado, nada é enviado e o pagamento segue normal'
 // ---------------- Vários produtos ----------------
 test('Prensa de Hambúrguer: preço do servidor, produto certo no pedido e no gateway', async () => {
   const { env, g } = setup();
-  for (const [kit, cents] of [[1, 3490], [2, 4990], [3, 6490]]) {
+  for (const [kit, cents] of [[1, 3490], [2, 5490], [3, 6990]]) {
     const r = await (await post(env, body({ product: 'modelador-hamburguer', kit, amount: 1 }))).json();
     assert.equal(r.payment.amount, cents);
     const sent = JSON.parse(g.calls.at(-1).init.body);
@@ -410,7 +410,7 @@ test('config por produto devolve os preços certos', async () => {
   const { env } = setup();
   const c = await (await config({ env, request: new Request(ORIGIN + '/api/payments/config?product=modelador-hamburguer') })).json();
   assert.equal(c.product, 'modelador-hamburguer');
-  assert.deepEqual(Object.fromEntries(Object.entries(c.kits).map(([k, v]) => [k, v.amount])), { 1: 3490, 2: 4990, 3: 6490 });
+  assert.deepEqual(Object.fromEntries(Object.entries(c.kits).map(([k, v]) => [k, v.amount])), { 1: 3490, 2: 5490, 3: 6990 });
   const m = await (await config({ env, request: new Request(ORIGIN + '/api/payments/config') })).json();
   assert.equal(m.kits[3].amount, 5990);
 });
@@ -419,7 +419,7 @@ test('UTMify recebe o produto certo da Prensa', async () => {
   const { env, sent } = withUtmify();
   await post(env, body({ product: 'modelador-hamburguer', kit: 2, tracking: { utm_campaign: 'prensa', fbclid: 'abc' } }));
   assert.equal(sent.length, 1);
-  assert.deepEqual(sent[0].body.products, [{ id: 'modelador-hamburguer-kit-2', name: 'Prensa de Hambúrguer com Pote — Kit com 2 unidades', planId: null, planName: null, quantity: 1, priceInCents: 4990 }]);
+  assert.deepEqual(sent[0].body.products, [{ id: 'modelador-hamburguer-kit-2', name: 'Prensa de Hambúrguer com Pote — Kit com 2 unidades', planId: null, planName: null, quantity: 1, priceInCents: 5490 }]);
   assert.equal(sent[0].body.trackingParameters.utm_campaign, 'prensa');
   assert.equal('fbclid' in sent[0].body.trackingParameters, false, 'só os campos da documentação da UTMify');
   assert.equal(JSON.parse(env.DB.db.prepare('SELECT tracking_json FROM checkout_orders').get().tracking_json).fbclid, 'abc');
@@ -438,8 +438,9 @@ test('página da Prensa: conteúdo, preços, SEO e nada do Mini Mop', () => {
   assert.match(h, /og:image" content="https:\/\/donaflorautilidades\.pages\.dev\/modelador-hamburguer\.webp"/);
   assert.match(h, /og:title" content="Prensa de Hambúrguer com Pote \| Dona Flora Utilidades"/);
   assert.match(h, /<h1 id="product-name">Prensa de Hambúrguer com Pote — Modele, Empilhe e Congele sem Bagunça<\/h1>/);
-  for (const p of ['R$ 34,90', 'R$ 49,90', 'R$ 64,90', 'R$ 24,95 cada', 'R$ 21,63 cada', 'Economize R$ 19,90', 'Economize R$ 39,80']) assert.ok(h.includes(p), p);
+  for (const p of ['R$ 34,90', 'R$ 54,90', 'R$ 69,90', 'R$ 27,45 cada', 'R$ 23,30 cada', 'Economize R$ 14,90', 'Economize R$ 34,80', '<small>Pra experimentar</small>']) assert.ok(h.includes(p), p);
   assert.match(h, /value="2" checked/);
+  assert.equal((h.match(/<span class="tag">/g) || []).length, 2, '1 Prensa sem selo, como o Mini Mop');
   assert.equal(h.includes('mini-mop.webp'), false);
   assert.equal(/Mini Mop/i.test(h), false);
   // Mesmos scripts de rastreamento e checkout, uma vez só.

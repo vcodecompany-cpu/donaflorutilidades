@@ -42,7 +42,7 @@ def run(viewport, label):
         p.route('https://viacep.com.br/**', lambda r: r.fulfill(json={'logradouro': 'Rua Doutor Motta Junior', 'bairro': 'Centro', 'localidade': 'São José dos Pinhais', 'uf': 'PR'}))
         p.route('https://fonts.googleapis.com/**', lambda r: r.fulfill(body='', content_type='text/css'))
         p.route('https://js.fastsoftbrasil.com/security.js', lambda r: r.fulfill(body=FAKE_SDK, content_type='application/javascript'))
-        p.route('**/api/payments/config', lambda r: r.fulfill(json={'enabled': True, 'publicKey': 'pk_test', 'methods': ['PIX', 'CREDIT_CARD', 'BOLETO'], 'kits': {'1': {'amount': 2990, 'maxInstallments': 1}, '2': {'amount': 4700, 'maxInstallments': 2}, '3': {'amount': 5990, 'maxInstallments': 3}}}))
+        p.route('**/api/payments/config', lambda r: r.fulfill(json={'enabled': True, 'publicKey': 'pk_test', 'methods': ['PIX', 'CREDIT_CARD', 'BOLETO'], 'kits': {'1': {'amount': 2990, 'maxInstallments': 1}, '2': {'amount': 4700, 'maxInstallments': 1}, '3': {'amount': 5990, 'maxInstallments': 1}}}))
         def on_checkout(r):
             body = json.loads(r.request.post_data); posted.append(body)
             m = body['method']
@@ -79,19 +79,19 @@ def run(viewport, label):
         p.check('input[name=payment][value="Cartão de crédito"]', force=True)
         p.wait_for_selector('#card-fields:not([hidden])')
         opts = p.eval_on_selector_all('#cc-installments option', 'e=>e.map(o=>o.textContent)')
-        check(f'{label}: parcelamento até 3x no kit de 3', len(opts) == 3 and '3x' in opts[2])
+        check(f'{label}: cartão só à vista', len(opts) == 1 and 'à vista' in opts[0])
         p.fill('#cc-number', '4000000000002701'); p.fill('#cc-name', 'MARIA A SILVA'); p.fill('#cc-exp', '1230'); p.fill('#cc-cvv', '123')
-        p.select_option('#cc-installments', '3')
+        p.select_option('#cc-installments', '1')
         p.screenshot(path=str(OUT / f'{label}-4-cartao.png'), full_page=False)
         status_calls['n'] = 0
         p.click('#buy' if viewport['width'] > 720 else '#mobile-buy')
         p.wait_for_selector('#pay-done:not([hidden])', timeout=15000)
         sent = posted[-1]
         raw = json.dumps(sent)
-        check(f'{label}: cartão envia só token + parcelas', sent['card'] == {'token': 'card_TOKEN_123', 'installments': 3})
+        check(f'{label}: cartão envia só token + parcelas', sent['card'] == {'token': 'card_TOKEN_123', 'installments': 1})
         check(f'{label}: número/CVV do cartão nunca enviados', '4000000000002701' not in raw and '"123"' not in raw and 'cvv' not in raw.lower())
         calls = p.evaluate('FastSoft.calls')
-        check(f'{label}: 3DS na ordem certa', calls == ['setPublicKey', 'isThreeDSEnabled', 'initializeThreeDS:5990:3', 'authenticateThreeDS', 'finalizeThreeDS', 'encrypt'])
+        check(f'{label}: 3DS na ordem certa', calls == ['setPublicKey', 'isThreeDSEnabled', 'initializeThreeDS:5990:1', 'authenticateThreeDS', 'finalizeThreeDS', 'encrypt'])
         check(f'{label}: CVV limpo após envio', p.input_value('#cc-cvv') == '')
         check(f'{label}: sem erros de JavaScript', not errors)
         p.screenshot(path=str(OUT / f'{label}-5-cartao-aprovado.png'))

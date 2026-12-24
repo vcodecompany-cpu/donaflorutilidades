@@ -11,7 +11,7 @@ export const KITS = Object.freeze({
   3: { amount: 5990, title: 'Mini Mop Dobrável — Kit com 3 unidades' },
 });
 // Parcelamento sem juros oferecido ao cliente (decisão comercial; ajuste aqui).
-export const MAX_INSTALLMENTS = Object.freeze({ 1: 1, 2: 2, 3: 3 });
+export const MAX_INSTALLMENTS = Object.freeze({ 1: 1, 2: 1, 3: 1 });
 export const METHODS = Object.freeze(['PIX', 'CREDIT_CARD', 'BOLETO']);
 export const PIX_EXPIRES_IN_DAYS = 1;
 

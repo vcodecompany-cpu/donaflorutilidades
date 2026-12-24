@@ -108,6 +108,7 @@ test('validação no servidor', async () => {
   assert.equal((await post(env, body({ method: 'DINHEIRO' }))).status, 400);
   assert.equal((await post(env, body({ method: 'CREDIT_CARD', card: { number: '4111111111111111', cvv: '123', token: 'x' } }))).status, 400);
   assert.equal((await post(env, body({ kit: 1, method: 'CREDIT_CARD', card: { token: 'card_tok', installments: 2 } }))).status, 422);
+  assert.equal((await post(env, body({ kit: 3, method: 'CREDIT_CARD', card: { token: 'card_tok3', installments: 3 } }))).status, 422);
   assert.equal((await post(env, body({ method: 'CREDIT_CARD', card: { token: '4111 1111 1111 1111', installments: 1 } }))).status, 422);
   assert.equal(g.calls.length, 0, 'nenhuma chamada ao gateway com dados inválidos');
   assert.ok(validCPF('52998224725') && !validCPF('12345678900'));
@@ -178,10 +179,10 @@ test('boleto gerado mostra linha digitável e link', async () => {
 
 test('cartão: só o token vai ao gateway, com parcelas', async () => {
   const { env, g } = setup();
-  const r = await (await post(env, body({ method: 'CREDIT_CARD', card: { token: 'card_Xy9mL4kNpQ8vR7sW', installments: 3 } }))).json();
+  const r = await (await post(env, body({ method: 'CREDIT_CARD', card: { token: 'card_Xy9mL4kNpQ8vR7sW', installments: 1 } }))).json();
   const sent = JSON.parse(g.calls[0].init.body);
   assert.deepEqual(sent.card, { hash: 'card_Xy9mL4kNpQ8vR7sW' });
-  assert.equal(sent.installments, 3);
+  assert.equal(sent.installments, 1);
   assert.equal(sent.paymentMethod, 'CREDIT_CARD');
   assert.equal(r.payment.status, 'PROCESSING');
 });

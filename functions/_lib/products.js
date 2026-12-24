@@ -1,0 +1,73 @@
+// Catálogo da loja: fonte única de preços (servidor), textos e ofertas de cada produto.
+// Para lançar um produto novo:
+//   1. adicione uma entrada aqui (id, rota, textos, imagem, ofertas e preços em centavos);
+//   2. envie a imagem para a raiz do repositório;
+//   3. crie functions/<rota>.js com: export { onRequestGet } from './_lib/page.js';
+// O checkout, a HyperCash, a UTMify, o Pixel e o banco são compartilhados.
+//
+// A página principal (/) é o index.html estático do Mini Mop e serve de modelo para as outras.
+
+const SITE = 'https://donaflorautilidades.pages.dev';
+
+export const PRODUCTS = Object.freeze({
+  'mini-mop': {
+    id: 'mini-mop',
+    route: '/',
+    name: 'Mini Mop Dobrável — Limpeza Rápida sem Molhar as Mãos',
+    shortName: 'Mini Mop Dobrável',
+    unit: ['Mini Mop', 'Mini Mops'],
+    image: 'mini-mop.webp',
+    // Títulos enviados à HyperCash e à UTMify (mantidos iguais aos já usados).
+    offers: {
+      1: { amount: 2990, title: 'Mini Mop Dobrável — Kit com 1 unidade' },
+      2: { amount: 4700, title: 'Mini Mop Dobrável — Kit com 2 unidades' },
+      3: { amount: 5990, title: 'Mini Mop Dobrável — Kit com 3 unidades' },
+    },
+    externalRefPrefix: 'mini-mop-kit-',
+  },
+  'modelador-hamburguer': {
+    id: 'modelador-hamburguer',
+    route: '/modelador-hamburguer',
+    name: 'Prensa de Hambúrguer com Pote — Modele, Empilhe e Congele sem Bagunça',
+    shortName: 'Prensa de Hambúrguer com Pote',
+    unit: ['Prensa', 'Prensas'],
+    image: 'modelador-hamburguer.webp',
+    imageAlt: 'Prensa de hambúrguer com pote',
+    description: 'Prepare hambúrgueres uniformes em segundos, empilhe com os discos separadores e armazene diretamente no pote. Mais praticidade na cozinha e hambúrgueres caseiros sempre à mão!',
+    seo: {
+      title: 'Prensa de Hambúrguer com Pote com Frete Grátis | Dona Flora Utilidades',
+      description: 'Prensa de Hambúrguer com Pote: modele hambúrgueres iguais em segundos, empilhe com os discos separadores e congele sem bagunça. Kits a partir de R$ 34,90 com frete grátis.',
+      ogTitle: 'Prensa de Hambúrguer com Pote | Dona Flora Utilidades',
+      ogDescription: 'Modele, empilhe e congele hambúrgueres caseiros sem bagunça. Conheça nossos kits com frete grátis.',
+    },
+    offers: {
+      1: { amount: 3490, title: 'Prensa de Hambúrguer com Pote — Kit com 1 unidade', tag: 'PRA EXPERIMENTAR', text: 'Mais praticidade para preparar seus hambúrgueres caseiros.' },
+      2: { amount: 4990, title: 'Prensa de Hambúrguer com Pote — Kit com 2 unidades', tag: 'PRA CASA E PRO CHURRASCO', text: 'Prepare e armazene ainda mais hambúrgueres de uma só vez.', extra: 'Por apenas R$ 15,00 a mais' },
+      3: { amount: 6490, title: 'Prensa de Hambúrguer com Pote — Kit com 3 unidades', tag: 'MELHOR CUSTO-BENEFÍCIO', text: 'Pra casa, pra reunir a família e pra presentear.', extra: 'Por apenas R$ 15,00 a mais que o kit de 2' },
+    },
+    defaultOffer: 3,
+    // Mesmas clientes e ordem da página principal; textos autorizados para este produto.
+    reviews: [
+      'Modelei todos iguais em minutos, empilhei no pote e congelei sem grudar. Domingo é só tirar e ir pra grelha.',
+      'Acabou aquela história de moldar um por um, sujando as mãos. Prensa, empilha, freezer — e ocupa quase nada de espaço.',
+      'Comprei pra testar e virou fixo aqui. Hambúrguer caseiro perfeito, sem bagunça na cozinha.',
+    ],
+    externalRefPrefix: 'modelador-hamburguer-kit-',
+  },
+});
+
+export const DEFAULT_PRODUCT = 'mini-mop';
+export const SITE_URL = SITE;
+
+export function getProduct(id) {
+  const key = id == null || id === '' ? DEFAULT_PRODUCT : String(id);
+  return Object.hasOwn(PRODUCTS, key) ? PRODUCTS[key] : null;
+}
+
+// Uma oferta (kit) do produto: quantidade, valor total e valor unitário, sempre do servidor.
+export function getOffer(product, qty) {
+  const q = Number(qty);
+  const o = product && Object.hasOwn(product.offers, q) ? product.offers[q] : null;
+  if (!o) return null;
+  return { qty: q, amount: o.amount, unitPrice: Math.round(o.amount / q), title: o.title, externalRef: product.externalRefPrefix + q };
+}

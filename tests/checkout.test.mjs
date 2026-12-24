@@ -374,3 +374,93 @@ test('UTMify: sem token configurado, nada é enviado e o pagamento segue normal'
   assert.equal(sent.length, 0);
   assert.equal(paymentRow(env, r.orderId).status, 'PAID');
 });
+
+// ---------------- Vários produtos ----------------
+test('Prensa de Hambúrguer: preço do servidor, produto certo no pedido e no gateway', async () => {
+  const { env, g } = setup();
+  for (const [kit, cents] of [[1, 3490], [2, 4990], [3, 6490]]) {
+    const r = await (await post(env, body({ product: 'modelador-hamburguer', kit, amount: 1 }))).json();
+    assert.equal(r.payment.amount, cents);
+    const sent = JSON.parse(g.calls.at(-1).init.body);
+    assert.equal(sent.amount, cents);
+    assert.equal(sent.items[0].title, `Prensa de Hambúrguer com Pote — Kit com ${kit} unidade${kit > 1 ? 's' : ''}`);
+    assert.equal(sent.items[0].externalRef, 'modelador-hamburguer-kit-' + kit);
+    const o = env.DB.db.prepare('SELECT product_id, product_name, kit, quantity, unit_price, amount FROM checkout_orders WHERE id = ?').get(r.orderId);
+    assert.deepEqual({ ...o }, { product_id: 'modelador-hamburguer', product_name: 'Prensa de Hambúrguer com Pote', kit, quantity: kit, unit_price: Math.round(cents / kit), amount: cents });
+  }
+});
+
+test('Mini Mop continua igual, inclusive sem informar o produto (página antiga em cache)', async () => {
+  const { env, g } = setup();
+  const r = await (await post(env, body({ kit: 2 }))).json();
+  assert.equal(r.payment.amount, 4700);
+  const sent = JSON.parse(g.calls.at(-1).init.body);
+  assert.deepEqual(sent.items, [{ title: 'Mini Mop Dobrável — Kit com 2 unidades', unitPrice: 4700, quantity: 1, tangible: true, externalRef: 'mini-mop-kit-2' }]);
+  assert.equal(env.DB.db.prepare('SELECT product_id FROM checkout_orders WHERE id = ?').get(r.orderId).product_id, 'mini-mop');
+});
+
+test('produto desconhecido é recusado sem cobrança', async () => {
+  const { env, g } = setup();
+  const res = await post(env, body({ product: 'produto-falso' }));
+  assert.equal(res.status, 400);
+  assert.equal(g.calls.length, 0);
+});
+
+test('config por produto devolve os preços certos', async () => {
+  const { env } = setup();
+  const c = await (await config({ env, request: new Request(ORIGIN + '/api/payments/config?product=modelador-hamburguer') })).json();
+  assert.equal(c.product, 'modelador-hamburguer');
+  assert.deepEqual(Object.fromEntries(Object.entries(c.kits).map(([k, v]) => [k, v.amount])), { 1: 3490, 2: 4990, 3: 6490 });
+  const m = await (await config({ env, request: new Request(ORIGIN + '/api/payments/config') })).json();
+  assert.equal(m.kits[3].amount, 5990);
+});
+
+test('UTMify recebe o produto certo da Prensa', async () => {
+  const { env, sent } = withUtmify();
+  await post(env, body({ product: 'modelador-hamburguer', kit: 2, tracking: { utm_campaign: 'prensa', fbclid: 'abc' } }));
+  assert.equal(sent.length, 1);
+  assert.deepEqual(sent[0].body.products, [{ id: 'modelador-hamburguer-kit-2', name: 'Prensa de Hambúrguer com Pote — Kit com 2 unidades', planId: null, planName: null, quantity: 1, priceInCents: 4990 }]);
+  assert.equal(sent[0].body.trackingParameters.utm_campaign, 'prensa');
+  assert.equal('fbclid' in sent[0].body.trackingParameters, false, 'só os campos da documentação da UTMify');
+  assert.equal(JSON.parse(env.DB.db.prepare('SELECT tracking_json FROM checkout_orders').get().tracking_json).fbclid, 'abc');
+});
+
+// ---------------- Página da Prensa ----------------
+import { readFileSync } from 'node:fs';
+import { renderProductPage, productRoute } from '../functions/_lib/page.js';
+import { getProduct } from '../functions/_lib/products.js';
+const TEMPLATE = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+
+test('página da Prensa: conteúdo, preços, SEO e nada do Mini Mop', () => {
+  const h = renderProductPage(TEMPLATE, getProduct('modelador-hamburguer'));
+  assert.match(h, /<title>Prensa de Hambúrguer com Pote com Frete Grátis/);
+  assert.match(h, /<link rel="canonical" href="https:\/\/donaflorautilidades\.pages\.dev\/modelador-hamburguer">/);
+  assert.match(h, /og:image" content="https:\/\/donaflorautilidades\.pages\.dev\/modelador-hamburguer\.webp"/);
+  assert.match(h, /og:title" content="Prensa de Hambúrguer com Pote \| Dona Flora Utilidades"/);
+  assert.match(h, /<h1 id="product-name">Prensa de Hambúrguer com Pote — Modele, Empilhe e Congele sem Bagunça<\/h1>/);
+  for (const p of ['R$ 34,90', 'R$ 49,90', 'R$ 64,90', 'R$ 24,95 cada', 'R$ 21,63 cada', 'Economize R$ 19,90', 'Economize R$ 39,80']) assert.ok(h.includes(p), p);
+  assert.match(h, /value="2" checked/);
+  assert.equal(h.includes('mini-mop.webp'), false);
+  assert.equal(/Mini Mop/i.test(h), false);
+  // Mesmos scripts de rastreamento e checkout, uma vez só.
+  assert.equal(h.split('cdn.utmify.com.br/scripts/pixel/pixel.js').length - 1, 1);
+  assert.equal(h.split('cdn.utmify.com.br/scripts/utms/latest.js').length - 1, 1);
+  assert.equal(h.split('app.js?v=').length - 1, 1);
+  // Mesmas clientes, mesma ordem, textos novos.
+  const names = [...h.matchAll(/<div class="review-by"><strong>([^<]*)<\/strong>/g)].map((m) => m[1]);
+  assert.deepEqual(names, ['Mariana S. · São Paulo/SP', 'Carla M. · Belo Horizonte/MG', 'Juliana R. · Curitiba/PR']);
+  assert.match(h, /<blockquote>“Modelei todos iguais em minutos/);
+});
+
+test('rota da Prensa: serve a página, tira a barra final e falha com segurança se o modelo mudar', async () => {
+  const handler = productRoute('modelador-hamburguer');
+  const env = { ASSETS: { fetch: async () => new Response(TEMPLATE, { headers: { 'Content-Type': 'text/html' } }) } };
+  const ok = await handler({ env, request: new Request('https://x.pages.dev/modelador-hamburguer') });
+  assert.equal(ok.status, 200);
+  assert.match(await ok.text(), /Prensa de Hambúrguer/);
+  const slash = await handler({ env, request: new Request('https://x.pages.dev/modelador-hamburguer/?utm_source=FB') });
+  assert.equal(slash.status, 301);
+  assert.equal(slash.headers.get('Location'), 'https://x.pages.dev/modelador-hamburguer?utm_source=FB');
+  const broken = await handler({ env: { ASSETS: { fetch: async () => new Response('<html>outra coisa</html>') } }, request: new Request('https://x.pages.dev/modelador-hamburguer') });
+  assert.equal(broken.status, 503);
+});

@@ -4,12 +4,9 @@
 
 export const API_BASE = 'https://api.hypercashbrasil.com.br';
 
-// Preços oficiais em centavos. O navegador nunca define o valor cobrado.
-export const KITS = Object.freeze({
-  1: { amount: 2990, title: 'Mini Mop Dobrável — Kit com 1 unidade' },
-  2: { amount: 4700, title: 'Mini Mop Dobrável — Kit com 2 unidades' },
-  3: { amount: 5990, title: 'Mini Mop Dobrável — Kit com 3 unidades' },
-});
+import { getProduct, getOffer } from './products.js';
+
+// Preços oficiais em centavos ficam em products.js. O navegador nunca define o valor cobrado.
 // Parcelamento sem juros oferecido ao cliente (decisão comercial; ajuste aqui).
 export const MAX_INSTALLMENTS = Object.freeze({ 1: 1, 2: 1, 3: 1 });
 export const METHODS = Object.freeze(['PIX', 'CREDIT_CARD', 'BOLETO']);
@@ -51,8 +48,12 @@ export const SCHEMA = [
     id TEXT PRIMARY KEY,
     idempotency_hash TEXT NOT NULL UNIQUE,
     access_hash TEXT NOT NULL,
+    product_id TEXT NOT NULL DEFAULT 'mini-mop',
+    product_name TEXT,
     kit INTEGER NOT NULL CHECK (kit IN (1,2,3)),
-    amount INTEGER NOT NULL CHECK ((kit=1 AND amount=2990) OR (kit=2 AND amount=4700) OR (kit=3 AND amount=5990)),
+    quantity INTEGER,
+    unit_price INTEGER,
+    amount INTEGER NOT NULL CHECK (amount > 0),
     method TEXT NOT NULL CHECK (method IN ('PIX','CREDIT_CARD','BOLETO')),
     installments INTEGER NOT NULL DEFAULT 1 CHECK (installments BETWEEN 1 AND 3),
     status TEXT NOT NULL DEFAULT 'PENDING',
@@ -97,6 +98,7 @@ export const SCHEMA = [
     ON checkout_payments(order_id) WHERE status IN ('CREATING','UNKNOWN','PROCESSING','WAITING_PAYMENT','IN_ANALYSIS','AUTHORIZED','PAID')`,
   `CREATE INDEX IF NOT EXISTS checkout_orders_ip_idx ON checkout_orders(ip_hash, created_at)`,
   `CREATE INDEX IF NOT EXISTS checkout_orders_cpf_idx ON checkout_orders(customer_cpf, created_at)`,
+  `CREATE INDEX IF NOT EXISTS checkout_orders_product_idx ON checkout_orders(product_id, created_at)`,
   `CREATE TABLE IF NOT EXISTS checkout_webhook_events (
     id TEXT PRIMARY KEY,
     provider_id TEXT NOT NULL,
@@ -168,8 +170,12 @@ function clean(v, max) {
 }
 export function validateCheckout(body, env) {
   if (!body || typeof body !== 'object') throw new HttpError(400, 'Requisição inválida.');
+  // Pedidos sem produto (página antiga em cache) são do Mini Mop.
+  const product = getProduct(body.product);
+  if (!product) throw new HttpError(400, 'Produto inválido.');
   const kit = Number(body.kit);
-  if (!Object.hasOwn(KITS, kit)) throw new HttpError(400, 'Kit inválido.');
+  const offer = getOffer(product, kit);
+  if (!offer) throw new HttpError(400, 'Kit inválido.');
   const method = String(body.method || '').toUpperCase();
   if (!METHODS.includes(method)) throw new HttpError(400, 'Forma de pagamento inválida.');
   if (!enabledMethods(env).includes(method)) throw new HttpError(409, method === 'BOLETO' ? 'Boleto indisponível no momento. Pague com Pix ou cartão.' : 'Forma de pagamento indisponível no momento.');
@@ -208,7 +214,7 @@ export function validateCheckout(body, env) {
     if (body.card && ('number' in body.card || 'cvv' in body.card)) throw new HttpError(400, 'Requisição inválida.');
   }
   if (Object.keys(errors).length) throw new HttpError(422, Object.values(errors)[0], { fields: errors });
-  return { kit, amount: KITS[kit].amount, method, installments, cardToken, key, customer: { name, email, phone, cpf }, address };
+  return { product: { id: product.id, name: product.shortName }, offer, kit, amount: offer.amount, method, installments, cardToken, key, customer: { name, email, phone, cpf }, address };
 }
 
 // ---------------- HyperCash ----------------
@@ -287,7 +293,7 @@ export function buildTransaction({ v, orderId, paymentId, ip, postbackUrl }) {
       document: { number: v.customer.cpf, type: 'CPF' },
     },
     shipping: { fee: 0, address: v.address },
-    items: [{ title: KITS[v.kit].title, unitPrice: v.amount, quantity: 1, tangible: true, externalRef: 'mini-mop-kit-' + v.kit }],
+    items: [{ title: v.offer.title, unitPrice: v.amount, quantity: 1, tangible: true, externalRef: v.offer.externalRef }],
     traceable: true,
     postbackUrl,
     metadata: { order_id: orderId, payment_id: paymentId },

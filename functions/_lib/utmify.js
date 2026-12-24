@@ -3,17 +3,19 @@
 // - Pago: envia uma vez como "paid" (mesmo orderId e createdAt, como a documentação pede).
 // Cada envio tem trava no banco; se a UTMify falhar, a próxima consulta de status ou o próximo webhook tenta de novo.
 // Compra no Pixel da Meta: só a venda paga deve virar "Purchase" (configuração do Pixel dentro da UTMify).
-import { KITS } from './checkout.js';
+import { getProduct, getOffer } from './products.js';
 
 const ENDPOINT = 'https://api.utmify.com.br/api-credentials/orders';
 const TRACKING_KEYS = ['src', 'sck', 'utm_source', 'utm_campaign', 'utm_medium', 'utm_content', 'utm_term'];
+// Guardados no pedido para conferência; a API da UTMify só recebe os sete acima.
+const EXTRA_KEYS = ['fbclid', 'utm_id'];
 const METHOD = { PIX: 'pix', CREDIT_CARD: 'credit_card', BOLETO: 'boleto' };
 const RETRY_AFTER_MS = 2 * 60 * 1000;
 
 // Parâmetros de rastreamento vindos do navegador: só as chaves conhecidas, como texto curto.
-export function cleanTracking(input) {
+export function cleanTracking(input, withExtras = false) {
   const out = {};
-  for (const k of TRACKING_KEYS) {
+  for (const k of withExtras ? TRACKING_KEYS.concat(EXTRA_KEYS) : TRACKING_KEYS) {
     const v = input && typeof input === 'object' ? input[k] : null;
     out[k] = typeof v === 'string' && v.trim() ? v.trim().slice(0, 300) : null;
   }
@@ -25,6 +27,12 @@ export function utcStamp(value) {
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return null;
   return d.toISOString().slice(0, 19).replace('T', ' ');
+}
+
+function productLine(order, payment) {
+  const product = getProduct(order.product_id) || getProduct();
+  const offer = getOffer(product, order.kit);
+  return { id: offer ? offer.externalRef : product.id, name: offer ? offer.title : product.shortName, planId: null, planName: null, quantity: 1, priceInCents: payment.amount };
 }
 
 export function buildUtmifyOrder(order, payment, paid = true) {
@@ -40,7 +48,7 @@ export function buildUtmifyOrder(order, payment, paid = true) {
     approvedDate: paid ? (utcStamp(payment.paid_at) || utcStamp(Date.now())) : null,
     refundedAt: null,
     customer,
-    products: [{ id: 'mini-mop-kit-' + order.kit, name: KITS[order.kit].title, planId: null, planName: null, quantity: 1, priceInCents: payment.amount }],
+    products: [productLine(order, payment)],
     trackingParameters: tracking,
     // A taxa do gateway não é informada pela API; a documentação permite comissão = valor total nesse caso.
     commission: { totalPriceInCents: payment.amount, gatewayFeeInCents: 0, userCommissionInCents: payment.amount },

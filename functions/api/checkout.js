@@ -55,9 +55,9 @@ export async function onRequestPost({ request, env, waitUntil }) {
 
     try {
       await db.batch([
-        db.prepare(`INSERT INTO checkout_orders (id, idempotency_hash, access_hash, kit, amount, method, installments, customer_name, customer_email, customer_phone, customer_cpf, shipping_json, ip_hash, client_ip, tracking_json)
-          VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(orderId, idemHash, await sha256('acc:' + accessToken), v.kit, v.amount, v.method, v.installments,
-          v.customer.name, v.customer.email, v.customer.phone, v.customer.cpf, JSON.stringify(v.address), ipHash, ip ? ip.slice(0, 64) : null, JSON.stringify(cleanTracking(body.tracking))),
+        db.prepare(`INSERT INTO checkout_orders (id, idempotency_hash, access_hash, product_id, product_name, kit, quantity, unit_price, amount, method, installments, customer_name, customer_email, customer_phone, customer_cpf, shipping_json, ip_hash, client_ip, tracking_json)
+          VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(orderId, idemHash, await sha256('acc:' + accessToken), v.product.id, v.product.name, v.kit, v.offer.qty, v.offer.unitPrice, v.amount, v.method, v.installments,
+          v.customer.name, v.customer.email, v.customer.phone, v.customer.cpf, JSON.stringify(v.address), ipHash, ip ? ip.slice(0, 64) : null, JSON.stringify(cleanTracking(body.tracking, true))),
         db.prepare("INSERT INTO checkout_payments (id, order_id, method, amount, status) VALUES (?,?,?,?, 'CREATING')").bind(paymentId, orderId, v.method, v.amount),
       ]);
     } catch (err) {

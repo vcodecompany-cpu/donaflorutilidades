@@ -42,7 +42,7 @@ def run(viewport, label):
         p.route('https://viacep.com.br/**', lambda r: r.fulfill(json={'logradouro': 'Rua Doutor Motta Junior', 'bairro': 'Centro', 'localidade': 'São José dos Pinhais', 'uf': 'PR'}))
         p.route('https://fonts.googleapis.com/**', lambda r: r.fulfill(body='', content_type='text/css'))
         p.route('https://js.fastsoftbrasil.com/security.js', lambda r: r.fulfill(body=FAKE_SDK, content_type='application/javascript'))
-        p.route('**/api/payments/config', lambda r: r.fulfill(json={'enabled': True, 'publicKey': 'pk_test', 'methods': ['PIX', 'CREDIT_CARD', 'BOLETO'], 'kits': {'1': {'amount': 2990, 'maxInstallments': 1}, '2': {'amount': 4700, 'maxInstallments': 1}, '3': {'amount': 5990, 'maxInstallments': 1}}}))
+        p.route('**/api/payments/config*', lambda r: r.fulfill(json={'enabled': True, 'publicKey': 'pk_test', 'methods': ['PIX', 'CREDIT_CARD', 'BOLETO'], 'kits': {'1': {'amount': 2990, 'maxInstallments': 1}, '2': {'amount': 4700, 'maxInstallments': 1}, '3': {'amount': 5990, 'maxInstallments': 1}}}))
         def on_checkout(r):
             body = json.loads(r.request.post_data); posted.append(body)
             m = body['method']

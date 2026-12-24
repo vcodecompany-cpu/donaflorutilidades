@@ -1,5 +1,6 @@
 'use strict';
-const product={name:'Mini Mop Dobrável — Limpeza Rápida sem Molhar as Mãos',unit:2990,kits:[{qty:1,price:2990,desc:'Pra experimentar',tag:''},{qty:2,price:4700,desc:'Por só R$ 17,10 a mais',tag:'PRA COZINHA E BANHEIRO'},{qty:3,price:5990,desc:'Pra cozinha, banheiro e até pra presentear',tag:'MELHOR CUSTO-BENEFÍCIO'}]};
+// Página principal = Mini Mop. Outras páginas de produto recebem window.DF_PRODUCT do servidor (functions/_lib/products.js).
+const product=window.DF_PRODUCT||{id:'mini-mop',name:'Mini Mop Dobrável — Limpeza Rápida sem Molhar as Mãos',unit:['Mini Mop','Mini Mops'],kits:[{qty:1,price:2990,desc:'Pra experimentar',tag:''},{qty:2,price:4700,desc:'Por só R$ 17,10 a mais',tag:'PRA COZINHA E BANHEIRO'},{qty:3,price:5990,desc:'Pra cozinha, banheiro e até pra presentear',tag:'MELHOR CUSTO-BENEFÍCIO'}]};
 const currencyFormatter=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
 const money=c=>currencyFormatter.format(c/100);
 const $=id=>document.getElementById(id);
@@ -7,7 +8,7 @@ let selected=Number(document.querySelector('input[name="kit"]:checked')?.value??
 $('phone').addEventListener('input',e=>{const d=e.target.value.replace(/\D/g,'').slice(0,11);e.target.value=d.length<=2?d:d.length<=7?'('+d.slice(0,2)+') '+d.slice(2):'('+d.slice(0,2)+') '+d.slice(2,d.length-4)+'-'+d.slice(-4);});
 const paymentActions={'Pix':'Pagar com Pix','Cartão de crédito':'Pagar com cartão','Boleto':'Gerar Boleto'};
 function notice(message){const n=$('payment-notice');n.textContent=message;n.hidden=!message;}
-function render(){notice('');const k=product.kits[selected];$('quantity').textContent='Kit com '+k.qty+' '+(k.qty===1?'Mini Mop':'Mini Mops');$('subtotal').textContent=money(k.price);$('total').textContent=money(k.price);$('method').textContent=method;$('buy').textContent=paymentActions[method];$('mobile-buy').textContent=paymentActions[method];$('result').textContent='';$('mobile-total').textContent=money(k.price);if(window.dfPaymentRender)window.dfPaymentRender();}
+function render(){notice('');const k=product.kits[selected];$('quantity').textContent='Kit com '+k.qty+' '+product.unit[k.qty===1?0:1];$('subtotal').textContent=money(k.price);$('total').textContent=money(k.price);$('method').textContent=method;$('buy').textContent=paymentActions[method];$('mobile-buy').textContent=paymentActions[method];$('result').textContent='';$('mobile-total').textContent=money(k.price);if(window.dfPaymentRender)window.dfPaymentRender();}
 $('checkout').addEventListener('change',e=>{if(e.target.name==='kit')selected=Number(e.target.value);if(e.target.name==='payment')method=e.target.value;if(e.target.name==='kit'||e.target.name==='payment')render()});
 let request, lookupPending=false, lastCep='';
 const digitsOnly=v=>v.replace(/\D/g,'');
@@ -60,8 +61,9 @@ $('mobile-buy').addEventListener('click',()=>{$('checkout').requestSubmit();});r
 const API_METHOD={'Pix':'PIX','Cartão de crédito':'CREDIT_CARD','Boleto':'BOLETO'};
 const SDK_URL='https://js.fastsoftbrasil.com/security.js';
 let config=null,configPromise=null,sdkPromise=null,busy=false,pendingKey=null,poll=null,timer=null,current=null;
-const store={get(){try{return JSON.parse(sessionStorage.getItem('df-order')||'null')}catch{return null}},set(v){try{sessionStorage.setItem('df-order',JSON.stringify(v))}catch{}},clear(){try{sessionStorage.removeItem('df-order')}catch{}}};
-function loadConfig(){if(!configPromise)configPromise=fetch('/api/payments/config',{cache:'no-store'}).then(r=>r.ok?r.json():{enabled:false}).catch(()=>({enabled:false})).then(c=>(config=c));return configPromise;}
+const ORDER_KEY='df-order'+(product.id==='mini-mop'?'':'-'+product.id);
+const store={get(){try{return JSON.parse(sessionStorage.getItem(ORDER_KEY)||'null')}catch{return null}},set(v){try{sessionStorage.setItem(ORDER_KEY,JSON.stringify(v))}catch{}},clear(){try{sessionStorage.removeItem(ORDER_KEY)}catch{}}};
+function loadConfig(){if(!configPromise)configPromise=fetch('/api/payments/config?product='+encodeURIComponent(product.id),{cache:'no-store'}).then(r=>r.ok?r.json():{enabled:false}).catch(()=>({enabled:false})).then(c=>(config=c));return configPromise;}
 function uuid(){const b=crypto.getRandomValues(new Uint8Array(24));return Array.from(b,x=>x.toString(16).padStart(2,'0')).join('');}
 function setBusy(on,label){busy=on;for(const id of ['buy','mobile-buy']){const b=$(id);b.disabled=on;b.textContent=on?(label||'Processando…'):paymentActions[method];}}
 // ---- cartão ----
@@ -153,7 +155,7 @@ async function checkStatus(){
  schedulePoll(current.payment.method==='BOLETO'?30000:current.payment.method==='PIX'?5000:3000);
 }
 // ---- UTMs (vendas pagas são enviadas pelo servidor para a UTMify) ----
-const TRACK_KEYS=['src','sck','utm_source','utm_campaign','utm_medium','utm_content','utm_term'];
+const TRACK_KEYS=['src','sck','utm_source','utm_campaign','utm_medium','utm_content','utm_term','utm_id','fbclid'];
 function tracking(){let saved={};try{saved=JSON.parse(sessionStorage.getItem('df-utms')||'{}')||{};}catch{}
  const q=new URLSearchParams(location.search),out={};for(const k of TRACK_KEYS){const v=q.get(k)||saved[k];out[k]=v?String(v).slice(0,300):null;}
  try{sessionStorage.setItem('df-utms',JSON.stringify(out));}catch{}return out;}
@@ -173,7 +175,7 @@ $('checkout').addEventListener('submit',async e=>{
   await loadConfig();
   if(!config?.enabled){notice('Pagamento ainda não disponível. Nenhuma cobrança foi criada.');return;}
   if(!config.methods.includes(apiMethod)){notice(apiMethod==='BOLETO'?'Boleto indisponível no momento. Pague com Pix ou cartão.':'Forma de pagamento indisponível no momento.');return;}
-  const data=formData(),body={kit:product.kits[selected].qty,method:apiMethod,...data,tracking:tracking()};
+  const data=formData(),body={product:product.id,kit:product.kits[selected].qty,method:apiMethod,...data,tracking:tracking()};
   if(apiMethod==='CREDIT_CARD'){
    let card;try{card=readCard();}catch(err){notice(err.message);return;}
    const installments=Number(cc.inst.value)||1;

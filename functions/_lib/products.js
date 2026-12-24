@@ -73,9 +73,9 @@ export const PRODUCTS = Object.freeze({
     },
     // Cards no mesmo estilo dos outros: kit de 1 sem selo, uma linha curta em cada.
     offers: {
-      1: { amount: 990, title: 'Descascador de Alho Prático — Kit com 1 unidade', text: 'Pra experimentar' },
-      2: { amount: 1790, title: 'Descascador de Alho Prático — Kit com 2 unidades', tag: 'UM PRA VOCÊ E OUTRO PRA PRESENTEAR', text: 'Por só R$ 8,00 a mais' },
-      3: { amount: 2490, title: 'Descascador de Alho Prático — Kit com 3 unidades', tag: 'MELHOR CUSTO-BENEFÍCIO', text: 'Pra sua cozinha e pra presentear a família' },
+      1: { amount: 990, title: 'Descascador de Alho Prático — Kit com 1 unidade', text: 'Pra facilitar sua rotina' },
+      2: { amount: 1790, title: 'Descascador de Alho Prático — Kit com 2 unidades', tag: 'LEVE MAIS, PAGUE MENOS', text: 'Leve o segundo por apenas R$ 8,00' },
+      3: { amount: 2490, title: 'Descascador de Alho Prático — Kit com 3 unidades', tag: 'MÁXIMA ECONOMIA', text: 'Leve o terceiro por apenas R$ 7,00!', eachPrefix: 'Apenas ' },
     },
     defaultOffer: 3,
     // Mesmas clientes e ordem da página principal; textos autorizados para este produto.

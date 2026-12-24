@@ -511,7 +511,7 @@ test('Descascador: cartão só à vista (sem parcelas)', async () => {
 test('página do Descascador: conteúdo, preços, avaliações ocultas e nada de outro produto', () => {
   const h = renderProductPage(TEMPLATE, getProduct('descascador-alho'));
   assert.match(h, /<h1 id="product-name">Descascador de Alho Prático — Corte e Descasque sem Cheiro nas Mãos<\/h1><p>Chega de perder tempo descascando alho!/);
-  for (const p of ['R$ 9,90', 'R$ 17,90', 'R$ 24,90', 'R$ 8,95 cada', 'R$ 8,30 cada', 'Economize R$ 1,90', 'Economize R$ 4,80']) assert.ok(h.includes(p), p);
+  for (const p of ['<strong>1 Descascador</strong><small>Pra facilitar sua rotina</small>', '<strong>R$ 9,90</strong>', '<strong>2 Descascadores</strong><span class="tag">LEVE MAIS, PAGUE MENOS</span><small>Leve o segundo por apenas R$ 8,00</small>', '<strong>R$ 17,90</strong><small>R$ 8,95 cada</small><small class="saving">Economize R$ 1,90</small>', '<strong>3 Descascadores</strong><span class="tag">MÁXIMA ECONOMIA</span><small>Leve o terceiro por apenas R$ 7,00!</small>', '<strong>R$ 24,90</strong><small>Apenas R$ 8,30 cada</small><small class="saving">Economize R$ 4,80</small>']) assert.ok(h.includes(p), p);
   assert.match(h, /value="2" checked/);
   assert.equal(h.includes('<section class="reviews" hidden'), false);
   const quotes = [...h.matchAll(/<blockquote>([^<]*)<\/blockquote>/g)].map((m) => m[1]);

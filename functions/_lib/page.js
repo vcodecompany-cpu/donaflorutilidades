@@ -28,7 +28,7 @@ export function offersHtml(p) {
     const label = qty + ' ' + p.unit[qty === 1 ? 0 : 1];
     const saving = unitPrice1 * qty - o.amount;
     const desc = `<strong>${esc(label)}</strong>${o.tag ? `<span class="tag">${esc(o.tag)}</span>` : ''}<small>${esc(o.text)}</small>${o.extra ? `<small>${esc(o.extra)}</small>` : ''}`;
-    const price = `<strong>${brl(o.amount)}</strong><small>${brl(Math.round(o.amount / qty))} cada</small>${saving > 0 ? `<small class="saving">Economize ${brl(saving)}</small>` : ''}`;
+    const price = `<strong>${brl(o.amount)}</strong><small>${esc(o.eachPrefix || '')}${brl(Math.round(o.amount / qty))} cada</small>${saving > 0 ? `<small class="saving">Economize ${brl(saving)}</small>` : ''}`;
     return `<label class="option"><input type="radio" name="kit" value="${i}" ${qty === def ? 'checked' : ''}><span class="desc">${desc}</span><span class="price">${price}</span></label>`;
   }).join('');
 }

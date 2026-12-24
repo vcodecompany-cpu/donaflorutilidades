@@ -63,7 +63,7 @@ let config=null,configPromise=null,sdkPromise=null,busy=false,pendingKey=null,po
 const store={get(){try{return JSON.parse(sessionStorage.getItem('df-order')||'null')}catch{return null}},set(v){try{sessionStorage.setItem('df-order',JSON.stringify(v))}catch{}},clear(){try{sessionStorage.removeItem('df-order')}catch{}}};
 function loadConfig(){if(!configPromise)configPromise=fetch('/api/payments/config',{cache:'no-store'}).then(r=>r.ok?r.json():{enabled:false}).catch(()=>({enabled:false})).then(c=>(config=c));return configPromise;}
 function uuid(){const b=crypto.getRandomValues(new Uint8Array(24));return Array.from(b,x=>x.toString(16).padStart(2,'0')).join('');}
-function setBusy(on,label){busy=on;for(const id of ['buy','mobile-buy']){const b=$(id);b.disabled=on;if(on)b.textContent=label||'Processando…';}if(!on)render();}
+function setBusy(on,label){busy=on;for(const id of ['buy','mobile-buy']){const b=$(id);b.disabled=on;b.textContent=on?(label||'Processando…'):paymentActions[method];}}
 // ---- cartão ----
 const cc={number:$('cc-number'),name:$('cc-name'),exp:$('cc-exp'),cvv:$('cc-cvv'),inst:$('cc-installments')};
 cc.number.addEventListener('input',e=>{e.target.value=digitsOnly(e.target.value).slice(0,19).replace(/(\d{4})(?=\d)/g,'$1 ');e.target.removeAttribute('aria-invalid');});

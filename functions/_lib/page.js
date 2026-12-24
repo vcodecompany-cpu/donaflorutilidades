@@ -1,7 +1,7 @@
 // Página de venda de um produto do catálogo, gerada a partir do index.html (página do Mini Mop).
 // Assim todas as páginas têm o mesmo visual, checkout, scripts de rastreamento e rodapé;
 // só o conteúdo do produto muda. Feito no servidor para o WhatsApp/Facebook verem o nome e a foto certos.
-import { getProduct, SITE_URL } from './products.js';
+import { getProduct, PRODUCTS, SITE_URL } from './products.js';
 
 const brl = (cents) => 'R$ ' + (cents / 100).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -118,9 +118,13 @@ export function renderProductPage(template, p) {
   h = swapRe(h, /<div id="kits">[\s\S]*?<\/label><\/div><\/section>/, `<div id="kits">${offersHtml(p)}</div></section>`);
 
   // ---- avaliações: mesmas clientes e ordem, textos deste produto ----
-  if (p.reviews) {
+  if (p.reviews && p.reviews.length) {
     let i = 0;
     h = swapRe(h, /<blockquote>[^<]*<\/blockquote>/, () => `<blockquote>“${esc(p.reviews[i++])}”</blockquote>`, p.reviews.length);
+  } else {
+    // Sem depoimentos autorizados ainda: componente fica pronto, mas oculto e sem textos de outro produto.
+    h = swapRe(h, /<blockquote>[^<]*<\/blockquote>/, '<blockquote></blockquote>', 3);
+    h = swap(h, '<section class="reviews" ', '<section class="reviews" hidden style="display:none" ');
   }
 
   // ---- resumo ----
@@ -130,7 +134,11 @@ export function renderProductPage(template, p) {
   h = byId(h, 'total', brl(def.amount));
   h = byId(h, 'mobile-total', brl(def.amount));
 
-  if (h.includes('mini-mop.webp') || /Mini Mop/i.test(h.replace(/<blockquote>[\s\S]*?<\/blockquote>/g, ''))) throw new Error('Sobrou conteúdo do Mini Mop na página');
+  // Nada de outro produto pode sobrar na página (nome, foto ou texto das avaliações).
+  for (const other of Object.values(PRODUCTS)) {
+    if (other.id === p.id) continue;
+    if (h.includes(other.image) || h.includes(other.shortName) || h.includes(other.unit[1])) throw new Error(`Sobrou conteúdo de ${other.id} na página`);
+  }
   return h;
 }
 

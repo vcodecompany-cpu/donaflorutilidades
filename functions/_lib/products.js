@@ -55,6 +55,33 @@ export const PRODUCTS = Object.freeze({
     ],
     externalRefPrefix: 'modelador-hamburguer-kit-',
   },
+  'descascador-alho': {
+    id: 'descascador-alho',
+    route: '/descascador-alho',
+    name: 'Descascador de Alho Prático — Corte e Descasque sem Cheiro nas Mãos',
+    shortName: 'Descascador de Alho Prático',
+    unit: ['Descascador', 'Descascadores'],
+    image: 'descascador-alho.webp',
+    imageSize: [1000, 1000],
+    imageAlt: 'Descascador de alho prático',
+    description: 'Chega de perder tempo descascando alho! Corte as pontas e remova a casca com facilidade, reduzindo o contato direto com o alho. Mais praticidade, menos bagunça e agilidade no preparo das suas receitas.',
+    seo: {
+      title: 'Descascador de Alho Prático — Corte e Descasque sem Cheiro nas Mãos | Dona Flora Utilidades',
+      description: 'Chega de perder tempo descascando alho! Corte as pontas e remova a casca com facilidade, reduzindo o contato direto com o alho. Mais praticidade, menos bagunça e agilidade no preparo das suas receitas.',
+      ogTitle: 'Descascador de Alho Prático — Corte e Descasque sem Cheiro nas Mãos',
+      ogDescription: 'Chega de perder tempo descascando alho! Corte as pontas e remova a casca com facilidade, reduzindo o contato direto com o alho. Mais praticidade, menos bagunça e agilidade no preparo das suas receitas.',
+    },
+    // Cards no mesmo estilo dos outros: kit de 1 sem selo, uma linha curta em cada.
+    offers: {
+      1: { amount: 990, title: 'Descascador de Alho Prático — Kit com 1 unidade', text: 'Pra experimentar' },
+      2: { amount: 1790, title: 'Descascador de Alho Prático — Kit com 2 unidades', tag: 'UM PRA VOCÊ E OUTRO PRA PRESENTEAR', text: 'Por só R$ 8,00 a mais' },
+      3: { amount: 2490, title: 'Descascador de Alho Prático — Kit com 3 unidades', tag: 'MELHOR CUSTO-BENEFÍCIO', text: 'Pra sua cozinha e pra presentear a família' },
+    },
+    defaultOffer: 3,
+    // Avaliações: aguardando os textos autorizados. Sem textos, a seção fica oculta.
+    reviews: null,
+    externalRefPrefix: 'descascador-alho-kit-',
+  },
 });
 
 export const DEFAULT_PRODUCT = 'mini-mop';

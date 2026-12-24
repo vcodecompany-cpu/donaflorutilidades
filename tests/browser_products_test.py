@@ -7,21 +7,24 @@ from playwright.sync_api import sync_playwright
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = ROOT / 'tests' / 'screens'; OUT.mkdir(exist_ok=True)
 QR = '00020101021226870014br.gov.bcb.pix2565qrcode.exemplo.com.br/pix/v2/abc5204000053039865406059.905802BR6304ABCD'
-PRICES = {'mini-mop': {1: 2990, 2: 4700, 3: 5990}, 'modelador-hamburguer': {1: 3490, 2: 5490, 3: 6990}}
+PRICES = {'mini-mop': {1: 2990, 2: 4700, 3: 5990}, 'modelador-hamburguer': {1: 3490, 2: 5490, 3: 6990}, 'descascador-alho': {1: 990, 2: 1790, 3: 2490}}
+UNITS = {'mini-mop': ('Mini Mop', 'Mini Mops'), 'modelador-hamburguer': ('Prensa', 'Prensas'), 'descascador-alho': ('Descascador', 'Descascadores')}
+NAMES = {'modelador-hamburguer': 'Prensa de Hambúrguer com Pote', 'descascador-alho': 'Descascador de Alho Prático'}
 
-# A página da Prensa é gerada pelo mesmo código do servidor (functions/_lib/page.js).
+# As páginas de produto são geradas pelo mesmo código do servidor (functions/_lib/page.js).
 RENDER = """import fs from 'node:fs';
 const { renderProductPage } = await import(process.argv[1] + '/functions/_lib/page.js');
 const { getProduct } = await import(process.argv[1] + '/functions/_lib/products.js');
-process.stdout.write(renderProductPage(fs.readFileSync(process.argv[1] + '/index.html', 'utf8'), getProduct('modelador-hamburguer')));"""
-PRENSA_HTML = subprocess.run(['node', '--input-type=module', '-e', RENDER, str(ROOT)], capture_output=True, check=True).stdout
+process.stdout.write(renderProductPage(fs.readFileSync(process.argv[1] + '/index.html', 'utf8'), getProduct(process.argv[2])));"""
+PAGES = {'/' + pid: subprocess.run(['node', '--input-type=module', '-e', RENDER, str(ROOT), pid], capture_output=True, check=True).stdout for pid in NAMES}
 
 class Handler(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *a, **k): super().__init__(*a, directory=str(ROOT), **k)
     def log_message(self, *a): pass
     def do_GET(self):
-        if self.path.split('?')[0] == '/modelador-hamburguer':
-            self.send_response(200); self.send_header('Content-Type', 'text/html; charset=utf-8'); self.end_headers(); self.wfile.write(PRENSA_HTML); return
+        path = self.path.split('?')[0]
+        if path in PAGES:
+            self.send_response(200); self.send_header('Content-Type', 'text/html; charset=utf-8'); self.end_headers(); self.wfile.write(PAGES[path]); return
         return super().do_GET()
 srv = http.server.ThreadingHTTPServer(('127.0.0.1', 8798), Handler)
 threading.Thread(target=srv.serve_forever, daemon=True).start()
@@ -61,14 +64,18 @@ def page_run(pw, path, viewport, label, product):
     p.goto(BASE + path + '?utm_source=FB&utm_campaign=camp-' + product + '&fbclid=XYZ'); p.wait_for_timeout(600)
     p.screenshot(path=str(OUT / f'{product}-{label}.png'), full_page=True)
     expected = PRICES[product]
-    if product == 'modelador-hamburguer':
-        check(f'{label}: título da Prensa', 'Prensa de Hambúrguer com Pote' in p.title())
-        check(f'{label}: imagem da Prensa carregou (produto e resumo)', p.evaluate("[...document.querySelectorAll('img[src=\"modelador-hamburguer.webp\"]')].filter(i=>i.complete&&i.naturalWidth>0).length") == 2)
-        check(f'{label}: sem resto do Mini Mop', 'Mini Mop' not in p.inner_text('body'))
+    if product in NAMES:
+        check(f'{label}: título certo', NAMES[product] in p.title())
+        check(f'{label}: imagem certa carregou (produto e resumo)', p.evaluate(f"[...document.querySelectorAll('img[src=\"{product}.webp\"]')].filter(i=>i.complete&&i.naturalWidth>0).length") == 2)
+        others = [n for k, n in NAMES.items() if k != product] + ['Mini Mop']
+        body_text = p.inner_text('body')
+        check(f'{label}: nada de outro produto na tela', not any(o in body_text for o in others))
+    if product == 'descascador-alho':
+        check(f'{label}: avaliações ocultas até chegarem os textos', not p.is_visible('section.reviews'))
     check(f'{label}: kit de 3 selecionado e resumo certo', txt(p, '#total') == f'R$ {expected[3]/100:.2f}'.replace('.', ','))
     for i, q in enumerate([1, 2, 3]):
         p.click(f'#kits label:nth-child({i+1})'); p.wait_for_timeout(50)
-        unit = ('Prensa' if q == 1 else 'Prensas') if product == 'modelador-hamburguer' else ('Mini Mop' if q == 1 else 'Mini Mops')
+        unit = UNITS[product][0 if q == 1 else 1]
         ok = txt(p, '#total') == f'R$ {expected[q]/100:.2f}'.replace('.', ',') and txt(p, '#quantity') == f'Kit com {q} {unit}' and txt(p, '#mobile-total') == txt(p, '#total')
         check(f'{label}: kit {q} atualiza o resumo', ok)
     fill_form(p); p.click('#mobile-buy' if viewport['width'] < 700 else '#buy'); p.wait_for_timeout(800)
@@ -85,6 +92,7 @@ def page_run(pw, path, viewport, label, product):
 
 with sync_playwright() as pw:
     for vp, label in [({'width': 1366, 'height': 900}, 'desktop'), ({'width': 390, 'height': 844}, 'mobile')]:
+        page_run(pw, '/descascador-alho', vp, label + ' descascador', 'descascador-alho')
         page_run(pw, '/modelador-hamburguer', vp, label + ' prensa', 'modelador-hamburguer')
         page_run(pw, '/', vp, label + ' mini mop', 'mini-mop')
 

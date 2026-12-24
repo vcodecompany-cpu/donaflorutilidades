@@ -484,3 +484,47 @@ test('SEO da Prensa: dados estruturados válidos e fiéis à página', () => {
   assert.match(h, /<meta property="og:image:width" content="1000"><meta property="og:image:height" content="1000">/);
   assert.equal(h.split('og:image" content=').length - 1, 1, 'og:image uma vez só');
 });
+
+// ---------------- Descascador de Alho ----------------
+test('Descascador: preço do servidor, produto certo no pedido, no gateway e na UTMify', async () => {
+  const { env, g, sent } = withUtmify();
+  for (const [kit, cents] of [[1, 990], [2, 1790], [3, 2490]]) {
+    const r = await (await post(env, body({ product: 'descascador-alho', kit, amount: 99999 }))).json();
+    assert.equal(r.payment.amount, cents);
+    const tx = JSON.parse(g.calls.filter((c) => c.init.method === 'POST' && new URL(c.url).pathname === '/api/user/transactions').at(-1).init.body);
+    assert.equal(tx.amount, cents);
+    assert.equal(tx.items[0].externalRef, 'descascador-alho-kit-' + kit);
+    assert.equal(tx.items[0].title, `Descascador de Alho Prático — Kit com ${kit} unidade${kit > 1 ? 's' : ''}`);
+    const o = env.DB.db.prepare('SELECT product_id, product_name, quantity, amount FROM checkout_orders WHERE id = ?').get(r.orderId);
+    assert.deepEqual({ ...o }, { product_id: 'descascador-alho', product_name: 'Descascador de Alho Prático', quantity: kit, amount: cents });
+  }
+  assert.deepEqual(sent.map((s) => [s.body.products[0].id, s.body.products[0].priceInCents]), [['descascador-alho-kit-1', 990], ['descascador-alho-kit-2', 1790], ['descascador-alho-kit-3', 2490]]);
+});
+
+test('Descascador: cartão só à vista (sem parcelas)', async () => {
+  const { env } = setup();
+  assert.equal((await post(env, body({ product: 'descascador-alho', kit: 3, method: 'CREDIT_CARD', card: { token: 'card_x', installments: 2 } }))).status, 422);
+  const c = await (await config({ env, request: new Request(ORIGIN + '/api/payments/config?product=descascador-alho') })).json();
+  assert.deepEqual(Object.values(c.kits).map((k) => k.maxInstallments), [1, 1, 1]);
+});
+
+test('página do Descascador: conteúdo, preços, avaliações ocultas e nada de outro produto', () => {
+  const h = renderProductPage(TEMPLATE, getProduct('descascador-alho'));
+  assert.match(h, /<h1 id="product-name">Descascador de Alho Prático — Corte e Descasque sem Cheiro nas Mãos<\/h1><p>Chega de perder tempo descascando alho!/);
+  for (const p of ['R$ 9,90', 'R$ 17,90', 'R$ 24,90', 'R$ 8,95 cada', 'R$ 8,30 cada', 'Economize R$ 1,90', 'Economize R$ 4,80']) assert.ok(h.includes(p), p);
+  assert.match(h, /value="2" checked/);
+  assert.match(h, /<section class="reviews" hidden style="display:none"/);
+  assert.equal((h.match(/<blockquote>[^<]+<\/blockquote>/g) || []).length, 0, 'sem depoimentos de outro produto');
+  assert.equal(/Mini Mop|mini-mop\.webp|Prensa|modelador-hamburguer/.test(h), false);
+  assert.match(h, /<link rel="canonical" href="https:\/\/donaflorautilidades\.pages\.dev\/descascador-alho">/);
+  assert.match(h, /og:image" content="https:\/\/donaflorautilidades\.pages\.dev\/descascador-alho\.webp"/);
+  const d = JSON.parse(h.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
+  assert.equal(d.offers.lowPrice, '9.90'); assert.equal(d.offers.highPrice, '24.90');
+});
+
+test('páginas existentes não mudaram com o terceiro produto', () => {
+  const h = renderProductPage(TEMPLATE, getProduct('modelador-hamburguer'));
+  assert.equal((h.match(/<blockquote>“[^<]+”<\/blockquote>/g) || []).length, 3);
+  assert.equal(/Descascador|descascador-alho/.test(h), false);
+  assert.equal(/Descascador|descascador-alho/.test(TEMPLATE), false);
+});

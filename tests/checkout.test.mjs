@@ -467,3 +467,20 @@ test('rota da Prensa: serve a página, tira a barra final e falha com segurança
   const broken = await handler({ env: { ASSETS: { fetch: async () => new Response('<html>outra coisa</html>') } }, request: new Request('https://x.pages.dev/modelador-hamburguer') });
   assert.equal(broken.status, 503);
 });
+
+test('SEO da Prensa: dados estruturados válidos e fiéis à página', () => {
+  const h = renderProductPage(TEMPLATE, getProduct('modelador-hamburguer'));
+  const blocks = [...h.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)];
+  assert.equal(blocks.length, 1);
+  const d = JSON.parse(blocks[0][1]);
+  assert.equal(d['@type'], 'Product');
+  assert.equal(d.name, 'Prensa de Hambúrguer com Pote — Modele, Empilhe e Congele sem Bagunça');
+  assert.deepEqual(d.image, ['https://donaflorautilidades.pages.dev/modelador-hamburguer.webp']);
+  assert.equal(d.offers.lowPrice, '34.90'); assert.equal(d.offers.highPrice, '69.90'); assert.equal(d.offers.priceCurrency, 'BRL');
+  assert.equal(d.offers.offerCount, 3);
+  assert.equal(d.offers.shippingDetails.shippingRate.value, '0.00');
+  assert.equal(d.offers.hasMerchantReturnPolicy.merchantReturnDays, 7);
+  assert.equal('aggregateRating' in d || 'review' in d, false, 'sem nota inventada');
+  assert.match(h, /<meta property="og:image:width" content="1000"><meta property="og:image:height" content="1000">/);
+  assert.equal(h.split('og:image" content=').length - 1, 1, 'og:image uma vez só');
+});

@@ -32,6 +32,7 @@ export const PRODUCTS = Object.freeze({
     shortName: 'Prensa de Hambúrguer com Pote',
     unit: ['Prensa', 'Prensas'],
     image: 'modelador-hamburguer.webp',
+    imageSize: [1000, 1000],
     imageAlt: 'Prensa de hambúrguer com pote',
     description: 'Prepare hambúrgueres uniformes em segundos, empilhe com os discos separadores e armazene diretamente no pote. Mais praticidade na cozinha e hambúrgueres caseiros sempre à mão!',
     seo: {

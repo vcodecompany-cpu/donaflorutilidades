@@ -33,6 +33,52 @@ export function offersHtml(p) {
   }).join('');
 }
 
+// Dados estruturados (schema.org) para o Google entender produto, preço, frete e troca.
+// Só fatos que estão na página: preços do catálogo, frete grátis, 4 a 7 dias úteis, devolução em 7 dias.
+export function productJsonLd(p) {
+  const url = SITE_URL + p.route;
+  const amounts = Object.values(p.offers).map((o) => o.amount);
+  const reais = (c) => (c / 100).toFixed(2);
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: p.name,
+    description: p.description,
+    image: [SITE_URL + '/' + p.image],
+    sku: p.id,
+    productID: p.id,
+    brand: { '@type': 'Brand', name: 'Dona Flora Utilidades' },
+    offers: {
+      '@type': 'AggregateOffer',
+      url,
+      priceCurrency: 'BRL',
+      lowPrice: reais(Math.min(...amounts)),
+      highPrice: reais(Math.max(...amounts)),
+      offerCount: amounts.length,
+      availability: 'https://schema.org/InStock',
+      itemCondition: 'https://schema.org/NewCondition',
+      seller: { '@type': 'Organization', name: 'Dona Flora Utilidades' },
+      shippingDetails: {
+        '@type': 'OfferShippingDetails',
+        shippingRate: { '@type': 'MonetaryAmount', value: '0.00', currency: 'BRL' },
+        shippingDestination: { '@type': 'DefinedRegion', addressCountry: 'BR' },
+        deliveryTime: {
+          '@type': 'ShippingDeliveryTime',
+          handlingTime: { '@type': 'QuantitativeValue', minValue: 0, maxValue: 1, unitCode: 'DAY' },
+          transitTime: { '@type': 'QuantitativeValue', minValue: 4, maxValue: 7, unitCode: 'DAY' },
+        },
+      },
+      hasMerchantReturnPolicy: {
+        '@type': 'MerchantReturnPolicy',
+        applicableCountry: 'BR',
+        returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow',
+        merchantReturnDays: 7,
+        returnFees: 'https://schema.org/FreeReturn',
+      },
+    },
+  };
+}
+
 // Dados que o navegador usa (preços só para mostrar; o valor cobrado vem do servidor).
 export function clientProduct(p) {
   return {
@@ -57,8 +103,10 @@ export function renderProductPage(template, p) {
   h = meta(h, 'property', 'og:image', SITE_URL + '/' + p.image);
   h = swap(h, '<meta name="twitter:card" content="summary_large_image">',
     `<meta name="twitter:card" content="summary_large_image"><meta property="og:image:alt" content="${esc(p.imageAlt)}">` +
+    (p.imageSize ? `<meta property="og:image:width" content="${p.imageSize[0]}"><meta property="og:image:height" content="${p.imageSize[1]}">` : '') +
     `<meta property="product:retailer_item_id" content="${esc(p.id)}"><meta property="product:price:amount" content="${(p.offers[1].amount / 100).toFixed(2)}"><meta property="product:price:currency" content="BRL">`);
   h = swap(h, '<link rel="preload" as="image" href="mini-mop.webp">', `<link rel="preload" as="image" href="${esc(p.image)}">`);
+  h = swap(h, '</head>', `<script type="application/ld+json">${JSON.stringify(productJsonLd(p)).replace(/</g, '\\u003c')}</script></head>`);
   // Dados do produto para o app.js (antes dele carregar).
   const data = JSON.stringify(clientProduct(p)).replace(/</g, '\\u003c');
   h = swap(h, '<script src="qr.js', `<script>window.DF_PRODUCT=${data};</script><script src="qr.js`);

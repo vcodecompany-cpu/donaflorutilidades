@@ -245,6 +245,12 @@ export function unwrapTransaction(payload) {
   }
   return null;
 }
+function meta(tx) {
+  const m = tx && tx.metadata;
+  if (m && typeof m === 'string') { try { return JSON.parse(m) || {}; } catch { return {}; } }
+  return m && typeof m === 'object' ? m : {};
+}
+
 export function transactionView(tx) {
   return {
     providerId: String(tx.id),
@@ -260,8 +266,8 @@ export function transactionView(tx) {
     cardBrand: tx.card?.brand ? String(tx.card.brand).slice(0, 20) : null,
     cardLastDigits: tx.card?.lastDigits ? digits(tx.card.lastDigits).slice(-4) : null,
     refusedReason: typeof tx.refusedReason === 'string' ? tx.refusedReason.slice(0, 200) : null,
-    orderRef: tx.metadata?.order_id || tx.metadata?.orderId || null,
-    paymentRef: tx.externalRef || tx.metadata?.payment_id || null,
+    orderRef: meta(tx).order_id || meta(tx).orderId || null,
+    paymentRef: meta(tx).payment_id || null,
   };
 }
 export function buildTransaction({ v, orderId, paymentId, ip, postbackUrl }) {
@@ -278,7 +284,6 @@ export function buildTransaction({ v, orderId, paymentId, ip, postbackUrl }) {
     items: [{ title: KITS[v.kit].title, unitPrice: v.amount, quantity: 1, tangible: true, externalRef: 'mini-mop-kit-' + v.kit }],
     traceable: true,
     postbackUrl,
-    externalRef: paymentId,
     metadata: { order_id: orderId, payment_id: paymentId },
   };
   if (ip) body.ip = ip;

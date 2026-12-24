@@ -41,7 +41,8 @@ function gateway() {
       if (g.next) { const n = g.next; g.next = null; return n(JSON.parse(init.body)); }
       const body = JSON.parse(init.body);
       const id = 'tx_' + (g.txs.size + 1);
-      const tx = { id, amount: body.amount, status: body.paymentMethod === 'CREDIT_CARD' ? 'PROCESSING' : 'WAITING_PAYMENT', metadata: body.metadata, externalRef: body.externalRef };
+      const tx = { id, amount: body.amount, status: body.paymentMethod === 'CREDIT_CARD' ? 'PROCESSING' : 'WAITING_PAYMENT', metadata: body.metadata };
+      assert.equal(body.externalRef, undefined, 'externalRef no nível principal é recusado pela API');
       if (body.paymentMethod === 'PIX') tx.pix = { qrcode: QR, expirationDate: new Date(Date.now() + 86400e3).toISOString() };
       if (body.paymentMethod === 'BOLETO') tx.boleto = { url: 'https://boleto.example/1', digitableLine: '34191.79001 01043.510047 91020.150008 1 96610000005990', barcode: '3419', expirationDate: '2026-12-30' };
       g.txs.set(id, tx);

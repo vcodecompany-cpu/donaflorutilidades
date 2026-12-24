@@ -43,7 +43,7 @@ export const PRODUCTS = Object.freeze({
     offers: {
       1: { amount: 3490, title: 'Prensa de Hambúrguer com Pote — Kit com 1 unidade', text: 'Pra experimentar' },
       2: { amount: 5490, title: 'Prensa de Hambúrguer com Pote — Kit com 2 unidades', tag: 'PRA CASA E PRO CHURRASCO', text: 'Por só R$ 20,00 a mais' },
-      3: { amount: 6990, title: 'Prensa de Hambúrguer com Pote — Kit com 3 unidades', tag: 'MELHOR CUSTO-BENEFÍCIO', text: 'Pra casa, pra família e até pra presentear' },
+      3: { amount: 6990, title: 'Prensa de Hambúrguer com Pote — Kit com 3 unidades', tag: 'MELHOR CUSTO-BENEFÍCIO', text: 'Pra casa, pro churrasco e até pra presentear' },
     },
     defaultOffer: 3,
     // Mesmas clientes e ordem da página principal; textos autorizados para este produto.

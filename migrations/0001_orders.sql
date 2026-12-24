@@ -1,0 +1,11 @@
+CREATE TABLE IF NOT EXISTS orders (
+ id TEXT PRIMARY KEY,
+ quantity INTEGER NOT NULL CHECK(quantity IN (1,2,3)),
+ amount INTEGER NOT NULL CHECK((quantity=1 AND amount=2990) OR (quantity=2 AND amount=4700) OR (quantity=3 AND amount=5990)),
+ method TEXT NOT NULL CHECK(method IN ('PIX','CREDIT_CARD')),
+ status TEXT NOT NULL DEFAULT 'CREATED',
+ gateway_id TEXT UNIQUE,
+ idempotency_key TEXT NOT NULL UNIQUE,
+ created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);

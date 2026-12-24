@@ -1,0 +1,275 @@
+// Testes do backend do checkout. Rodar: node --test tests/
+// Usa SQLite em memória no lugar do D1 e uma HyperCash simulada (nenhuma chamada real).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import { onRequestPost as checkout } from '../functions/api/checkout.js';
+import { onRequestGet as orderStatus } from '../functions/api/orders/[id].js';
+import { onRequestPost as webhook } from '../functions/api/webhooks/hypercash.js';
+import { onRequestGet as config } from '../functions/api/payments/config.js';
+import { webhookSignature, canTransition, validCPF } from '../functions/_lib/checkout.js';
+
+class D1 {
+  constructor() { this.db = new DatabaseSync(':memory:'); }
+  prepare(sql) { return new Stmt(this, sql, []); }
+  async batch(stmts) {
+    this.db.exec('BEGIN');
+    try { const out = []; for (const s of stmts) out.push(await s.run()); this.db.exec('COMMIT'); return out; }
+    catch (e) { this.db.exec('ROLLBACK'); throw e; }
+  }
+}
+class Stmt {
+  constructor(d1, sql, params) { this.d1 = d1; this.sql = sql; this.params = params; }
+  bind(...p) { return new Stmt(this.d1, this.sql, p); }
+  async first() { const r = this.d1.db.prepare(this.sql).get(...this.params); return r ? { ...r } : null; }
+  async all() { return { results: this.d1.db.prepare(this.sql).all(...this.params).map((r) => ({ ...r })) }; }
+  async run() { const i = this.d1.db.prepare(this.sql).run(...this.params); return { meta: { changes: i.changes } }; }
+}
+
+const SECRET = 'sk_test_SECRET_never_leak';
+const ORIGIN = 'https://preview.donaflorautilidades.pages.dev';
+const QR = '00020101021226870014br.gov.bcb.pix2565qrcode.exemplo.com.br/pix/v2/abc5204000053039865406059.905802BR6304ABCD';
+
+function gateway() {
+  const g = { calls: [], txs: new Map(), next: null, delay: 0 };
+  g.fetch = async (url, init) => {
+    g.calls.push({ url, init });
+    assert.equal(init.headers.Authorization, 'Basic ' + btoa('x:' + SECRET));
+    if (g.delay) await new Promise((r) => setTimeout(r, g.delay));
+    const path = new URL(url).pathname;
+    if (init.method === 'POST' && path === '/api/user/transactions') {
+      if (g.next) { const n = g.next; g.next = null; return n(JSON.parse(init.body)); }
+      const body = JSON.parse(init.body);
+      const id = 'tx_' + (g.txs.size + 1);
+      const tx = { id, amount: body.amount, status: body.paymentMethod === 'CREDIT_CARD' ? 'PROCESSING' : 'WAITING_PAYMENT', metadata: body.metadata, externalRef: body.externalRef };
+      if (body.paymentMethod === 'PIX') tx.pix = { qrcode: QR, expirationDate: new Date(Date.now() + 86400e3).toISOString() };
+      if (body.paymentMethod === 'BOLETO') tx.boleto = { url: 'https://boleto.example/1', digitableLine: '34191.79001 01043.510047 91020.150008 1 96610000005990', barcode: '3419', expirationDate: '2026-12-30' };
+      g.txs.set(id, tx);
+      return Response.json(tx);
+    }
+    const m = path.match(/^\/api\/user\/transactions\/(.+)$/);
+    if (init.method === 'GET' && m) { const tx = g.txs.get(m[1]); return tx ? Response.json(tx) : new Response('{}', { status: 404 }); }
+    return new Response('{}', { status: 404 });
+  };
+  return g;
+}
+function setup(over = {}) {
+  const g = gateway();
+  const env = { DB: new D1(), HYPERCASH_SECRET_KEY: SECRET, HYPERCASH_PUBLIC_KEY: 'pk_test', PAYMENTS_ENABLED: 'true', __fetch: g.fetch, ...over };
+  return { env, g };
+}
+let n = 0;
+function body(over = {}) {
+  return {
+    kit: 3, method: 'PIX', idempotencyKey: 'key_' + (++n).toString().padStart(24, '0'),
+    customer: { name: 'Maria Aparecida Silva', email: 'maria@example.com', phone: '(41) 99999-8888', cpf: '529.982.247-25' },
+    address: { cep: '83005-170', street: 'Rua Doutor Motta Junior', number: '1151', complement: '', district: 'Centro', city: 'São José dos Pinhais', state: 'PR' },
+    ...over,
+  };
+}
+const post = (env, b, ip = '200.1.1.' + (n % 250)) => checkout({ env, request: new Request(ORIGIN + '/api/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: ORIGIN, 'CF-Connecting-IP': ip }, body: JSON.stringify(b) }) });
+const status = (env, id, tok) => orderStatus({ env, params: { id }, request: new Request(ORIGIN + '/api/orders/' + id, { headers: { Authorization: 'Bearer ' + tok } }) });
+async function hook(env, paymentId, payload, sig) {
+  const s = sig ?? await webhookSignature(SECRET, paymentId);
+  return webhook({ env, request: new Request(`${ORIGIN}/api/webhooks/hypercash?p=${paymentId}&s=${s}`, { method: 'POST', body: JSON.stringify(payload) }) });
+}
+const paymentRow = (env, orderId) => env.DB.db.prepare('SELECT * FROM checkout_payments WHERE order_id = ?').get(orderId);
+
+test('preço é calculado no servidor e o valor do navegador é ignorado', async () => {
+  const { env, g } = setup();
+  const res = await post(env, { ...body({ kit: 2 }), amount: 1, price: 1 });
+  assert.equal(res.status, 201);
+  const sent = JSON.parse(g.calls[0].init.body);
+  assert.equal(sent.amount, 4700);
+  assert.equal(sent.items[0].unitPrice, 4700);
+  assert.equal(sent.paymentMethod, 'PIX');
+  assert.deepEqual(sent.pix, { expiresInDays: 1 });
+  assert.equal(sent.customer.document.type, 'CPF');
+  assert.equal(sent.customer.document.number, '52998224725');
+  assert.match(sent.postbackUrl, /^https:\/\/preview\.donaflorautilidades\.pages\.dev\/api\/webhooks\/hypercash\?p=pay_/);
+});
+
+test('Pix devolve QR Code e não expõe dados pessoais nem a chave', async () => {
+  const { env } = setup();
+  const res = await post(env, body());
+  const text = await res.text(); const r = JSON.parse(text);
+  assert.equal(r.payment.method, 'PIX');
+  assert.equal(r.payment.status, 'WAITING_PAYMENT');
+  assert.equal(r.payment.pix.qrcode, QR);
+  assert.equal(r.payment.amount, 5990);
+  for (const leak of [SECRET, '52998224725', 'maria@example.com', 'Motta']) assert.ok(!text.includes(leak), 'vazou ' + leak);
+});
+
+test('validação no servidor', async () => {
+  const { env, g } = setup();
+  assert.equal((await post(env, body({ customer: { ...body().customer, cpf: '111.111.111-11' } }))).status, 422);
+  assert.equal((await post(env, body({ kit: 4 }))).status, 400);
+  assert.equal((await post(env, body({ method: 'DINHEIRO' }))).status, 400);
+  assert.equal((await post(env, body({ method: 'CREDIT_CARD', card: { number: '4111111111111111', cvv: '123', token: 'x' } }))).status, 400);
+  assert.equal((await post(env, body({ kit: 1, method: 'CREDIT_CARD', card: { token: 'card_tok', installments: 2 } }))).status, 422);
+  assert.equal((await post(env, body({ method: 'CREDIT_CARD', card: { token: '4111 1111 1111 1111', installments: 1 } }))).status, 422);
+  assert.equal(g.calls.length, 0, 'nenhuma chamada ao gateway com dados inválidos');
+  assert.ok(validCPF('52998224725') && !validCPF('12345678900'));
+});
+
+test('pagamentos desligados não criam cobrança', async () => {
+  const { env, g } = setup({ PAYMENTS_ENABLED: 'false' });
+  const res = await post(env, body());
+  assert.equal(res.status, 503);
+  assert.equal(g.calls.length, 0);
+  const c = await (await config({ env })).json();
+  assert.equal(c.enabled, false); assert.equal(c.publicKey, null);
+});
+
+test('mesma tentativa repetida não gera segunda cobrança', async () => {
+  const { env, g } = setup();
+  const b = body();
+  const a = await (await post(env, b)).json();
+  const again = await post(env, b);
+  const r2 = await again.json();
+  assert.equal(r2.orderId, a.orderId); assert.equal(r2.replay, true);
+  assert.equal(g.calls.filter((c) => c.init.method === 'POST').length, 1);
+});
+
+test('cliques simultâneos com a mesma chave: uma cobrança só', async () => {
+  const { env, g } = setup(); g.delay = 30;
+  const b = body();
+  const results = await Promise.all([post(env, b), post(env, b), post(env, b)]);
+  const codes = results.map((r) => r.status).sort();
+  assert.equal(codes.filter((c) => c === 201).length, 1);
+  assert.equal(g.calls.filter((c) => c.init.method === 'POST').length, 1);
+});
+
+test('timeout do gateway: status desconhecido e sem nova tentativa automática', async () => {
+  const { env, g } = setup();
+  g.next = () => { throw new TypeError('network'); };
+  const b = body();
+  const res = await post(env, b);
+  assert.equal(res.status, 502);
+  const order = env.DB.db.prepare('SELECT id FROM checkout_orders').get();
+  assert.equal(paymentRow(env, order.id).status, 'UNKNOWN');
+  const again = await post(env, b);
+  assert.notEqual(again.status, 201);
+  assert.equal(g.calls.filter((c) => c.init.method === 'POST').length, 1);
+});
+
+test('resposta embrulhada em "data" também é aceita', async () => {
+  const { env, g } = setup();
+  g.next = (b) => { const tx = { id: 'tx_w', amount: b.amount, status: 'WAITING_PAYMENT', pix: { qrcode: QR } }; g.txs.set('tx_w', tx); return Response.json({ data: tx }); };
+  const r = await (await post(env, body())).json();
+  assert.equal(r.payment.pix.qrcode, QR);
+});
+
+test('gateway recusa a criação (ex.: boleto não habilitado): nada cobrado e mensagem clara', async () => {
+  const { env, g } = setup();
+  g.next = () => Response.json({ message: 'Método não habilitado' }, { status: 400 });
+  const res = await post(env, body({ method: 'BOLETO' }));
+  assert.equal(res.status, 422);
+  assert.match((await res.json()).error, /Boleto indisponível/);
+});
+
+test('boleto gerado mostra linha digitável e link', async () => {
+  const { env } = setup();
+  const r = await (await post(env, body({ method: 'BOLETO' }))).json();
+  assert.match(r.payment.boleto.digitableLine, /^34191/);
+  assert.equal(r.payment.boleto.url, 'https://boleto.example/1');
+});
+
+test('cartão: só o token vai ao gateway, com parcelas', async () => {
+  const { env, g } = setup();
+  const r = await (await post(env, body({ method: 'CREDIT_CARD', card: { token: 'card_Xy9mL4kNpQ8vR7sW', installments: 3 } }))).json();
+  const sent = JSON.parse(g.calls[0].init.body);
+  assert.deepEqual(sent.card, { hash: 'card_Xy9mL4kNpQ8vR7sW' });
+  assert.equal(sent.installments, 3);
+  assert.equal(sent.paymentMethod, 'CREDIT_CARD');
+  assert.equal(r.payment.status, 'PROCESSING');
+});
+
+test('cartão recusado: status REFUSED e nova tentativa permitida com outra chave', async () => {
+  const { env, g } = setup();
+  g.next = (b) => { const tx = { id: 'tx_r', amount: b.amount, status: 'REFUSED', refusedReason: 'Saldo' }; g.txs.set('tx_r', tx); return Response.json(tx); };
+  const r = await (await post(env, body({ method: 'CREDIT_CARD', card: { token: 'card_a', installments: 1 } }))).json();
+  assert.equal(r.payment.status, 'REFUSED'); assert.equal(r.payment.approved, false);
+  assert.ok(r.payment.message);
+  const r2 = await post(env, body({ method: 'CREDIT_CARD', card: { token: 'card_b', installments: 1 } }));
+  assert.equal(r2.status, 201);
+});
+
+test('limite de tentativas de cartão por CPF (contra teste de cartões roubados)', async () => {
+  const { env, g } = setup();
+  let last;
+  for (let i = 0; i < 6; i++) {
+    g.next = (b) => { const id = 'tx_l' + i; const tx = { id, amount: b.amount, status: 'REFUSED' }; g.txs.set(id, tx); return Response.json(tx); };
+    last = await post(env, body({ method: 'CREDIT_CARD', card: { token: 'card_' + i, installments: 1 } }), '10.0.0.' + i);
+  }
+  assert.equal(last.status, 429);
+});
+
+test('webhook: assinatura inválida é rejeitada', async () => {
+  const { env } = setup();
+  const r = await (await post(env, body())).json();
+  const pay = paymentRow(env, r.orderId);
+  assert.equal((await hook(env, pay.id, { objectId: pay.provider_id, data: { status: 'PAID' } }, 'errado')).status, 403);
+  assert.equal(paymentRow(env, r.orderId).status, 'WAITING_PAYMENT');
+});
+
+test('webhook não confia no conteúdo: confirma na API antes de aprovar', async () => {
+  const { env, g } = setup();
+  const r = await (await post(env, body())).json();
+  const pay = paymentRow(env, r.orderId);
+  // payload diz "paid", mas a API ainda diz WAITING_PAYMENT
+  assert.equal((await hook(env, pay.id, { objectId: pay.provider_id, data: { id: pay.provider_id, status: 'paid', amount: 5990 } })).status, 200);
+  assert.equal(paymentRow(env, r.orderId).status, 'WAITING_PAYMENT');
+  // agora a API confirma
+  g.txs.get(pay.provider_id).status = 'PAID'; g.txs.get(pay.provider_id).paidAt = '2026-12-24T10:00:00Z';
+  assert.equal((await hook(env, pay.id, { objectId: pay.provider_id, data: { id: pay.provider_id, status: 'PAID' } })).status, 200);
+  const row = paymentRow(env, r.orderId);
+  assert.equal(row.status, 'PAID'); assert.equal(row.paid_at, '2026-12-24T10:00:00Z');
+  assert.equal(env.DB.db.prepare('SELECT status FROM checkout_orders WHERE id=?').get(r.orderId).status, 'PAID');
+  // repetido: idempotente
+  const calls = g.calls.length;
+  await hook(env, pay.id, { objectId: pay.provider_id, data: { id: pay.provider_id, status: 'PAID' } });
+  assert.equal(g.calls.length, calls, 'evento repetido não consulta de novo');
+});
+
+test('webhook com valor divergente na API não aprova', async () => {
+  const { env, g } = setup();
+  const r = await (await post(env, body())).json();
+  const pay = paymentRow(env, r.orderId);
+  Object.assign(g.txs.get(pay.provider_id), { status: 'PAID', amount: 100 });
+  await hook(env, pay.id, { objectId: pay.provider_id, data: { status: 'PAID' } });
+  assert.equal(paymentRow(env, r.orderId).status, 'WAITING_PAYMENT');
+});
+
+test('webhook de outra transação é rejeitado', async () => {
+  const { env } = setup();
+  const r = await (await post(env, body())).json();
+  const pay = paymentRow(env, r.orderId);
+  assert.equal((await hook(env, pay.id, { objectId: 'tx_999', data: { status: 'PAID' } })).status, 409);
+});
+
+test('consulta de status: exige token, confirma na API e não vaza dados', async () => {
+  const { env, g } = setup();
+  const r = await (await post(env, body())).json();
+  assert.equal((await status(env, r.orderId, 'x'.repeat(43))).status, 404);
+  const pay = paymentRow(env, r.orderId);
+  g.txs.get(pay.provider_id).status = 'PAID';
+  env.DB.db.prepare('UPDATE checkout_payments SET last_checked_at = NULL').run();
+  const res = await status(env, r.orderId, r.accessToken);
+  const text = await res.text();
+  assert.equal(JSON.parse(text).payment.approved, true);
+  for (const leak of ['52998224725', 'maria@example.com', SECRET]) assert.ok(!text.includes(leak));
+});
+
+test('status nunca volta de pago para pendente', () => {
+  assert.equal(canTransition('PAID', 'WAITING_PAYMENT'), false);
+  assert.equal(canTransition('REFUSED', 'PAID'), false);
+  assert.equal(canTransition('WAITING_PAYMENT', 'PAID'), true);
+  assert.equal(canTransition('PAID', 'REFUNDED'), true);
+});
+
+test('origem diferente é bloqueada', async () => {
+  const { env, g } = setup();
+  const res = await checkout({ env, request: new Request(ORIGIN + '/api/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'https://site-malicioso.com' }, body: JSON.stringify(body()) }) });
+  assert.equal(res.status, 403); assert.equal(g.calls.length, 0);
+});

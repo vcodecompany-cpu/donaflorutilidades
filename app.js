@@ -7,7 +7,7 @@ let selected=Number(document.querySelector('input[name="kit"]:checked')?.value??
 $('phone').addEventListener('input',e=>{const d=e.target.value.replace(/\D/g,'').slice(0,11);e.target.value=d.length<=2?d:d.length<=7?'('+d.slice(0,2)+') '+d.slice(2):'('+d.slice(0,2)+') '+d.slice(2,d.length-4)+'-'+d.slice(-4);});
 const paymentActions={'Pix':'Pagar com Pix','Cartão de crédito':'Pagar com cartão','Boleto':'Gerar Boleto'};
 function notice(message){const n=$('payment-notice');n.textContent=message;n.hidden=!message;}
-function render(){notice('');const k=product.kits[selected];$('quantity').textContent='Kit com '+k.qty+' '+(k.qty===1?'Mini Mop':'Mini Mops');$('subtotal').textContent=money(k.price);$('total').textContent=money(k.price);$('method').textContent=method;$('buy').textContent=paymentActions[method];$('mobile-buy').textContent=paymentActions[method];$('result').textContent='';$('mobile-total').textContent=money(k.price);}
+function render(){notice('');const k=product.kits[selected];$('quantity').textContent='Kit com '+k.qty+' '+(k.qty===1?'Mini Mop':'Mini Mops');$('subtotal').textContent=money(k.price);$('total').textContent=money(k.price);$('method').textContent=method;$('buy').textContent=paymentActions[method];$('mobile-buy').textContent=paymentActions[method];$('result').textContent='';$('mobile-total').textContent=money(k.price);if(window.dfPaymentRender)window.dfPaymentRender();}
 $('checkout').addEventListener('change',e=>{if(e.target.name==='kit')selected=Number(e.target.value);if(e.target.name==='payment')method=e.target.value;if(e.target.name==='kit'||e.target.name==='payment')render()});
 let request, lookupPending=false, lastCep='';
 const digitsOnly=v=>v.replace(/\D/g,'');
@@ -49,6 +49,147 @@ function validCPF(value){const d=digitsOnly(value);if(d.length!==11||/^(\d)\1{10
 const validators={cpf:v=>validCPF(v)?'':'Informe um CPF válido.',phone:v=>/^[1-9][0-9]9[0-9]{8}$/.test(digitsOnly(v))?'':'Informe um celular com DDD e 9 dígitos.',cep:v=>digitsOnly(v).length===8?'':'Informe um CEP com 8 dígitos.',name:v=>v.trim().split(/\s+/).length>=2?'':'Informe seu nome completo.',state:v=>/^(AC|AL|AP|AM|BA|CE|DF|ES|GO|MA|MT|MS|MG|PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|SP|SE|TO)$/.test(v.trim().toUpperCase())?'':'Informe uma UF válida.'};
 for(const [id,validate] of Object.entries(validators)){const el=$(id);el.addEventListener('input',()=>el.setCustomValidity(''));el.addEventListener('blur',()=>{if(el.value)el.setCustomValidity(validate(el.value));});}
 $('cpf').addEventListener('input',e=>{e.target.value=e.target.value.replace(/\D/g,'').slice(0,11).replace(/^(\d{3})(\d)/,'$1.$2').replace(/^(\d{3})\.(\d{3})(\d)/,'$1.$2.$3').replace(/(\d{3})(\d{1,2})$/,'$1-$2');});
-$('checkout').addEventListener('submit',async e=>{e.preventDefault();for(const [id,validate] of Object.entries(validators)){$(id).setCustomValidity(validate($(id).value));}if(!$('checkout').reportValidity())return;if(lookupPending){notice('Aguarde a consulta do CEP.');return;}if(method==='Boleto'){notice('Não deu para gerar o boleto agora. Tente de novo ou pague no Pix.');return;}if($('cpf').value.replace(/\D/g,'').length!==11||$('cep').value.replace(/\D/g,'').length!==8){notice('Confira o CPF e o CEP informados.');return;}try{const r=await fetch('/api/payments/status',{cache:'no-store'});if(!r.ok)throw Error();const status=await r.json();if(!status.enabled)throw Error();notice('Pagamento ainda não disponível. Nenhuma cobrança foi criada.');}catch{notice('Pagamento ainda não disponível. Nenhuma cobrança foi criada.');}});
+/* pagamento: ver bloco 'Checkout próprio' no fim do arquivo */
 $('mobile-buy').addEventListener('click',()=>{$('checkout').requestSubmit();});render();
 (()=>{const bar=document.querySelector('.mobile-bar'),button=document.getElementById('buy');if(!bar||!button)return;let pending=false;function sync(){pending=false;const rect=button.getBoundingClientRect();const height=window.visualViewport?.height||window.innerHeight;const hide=window.matchMedia('(max-width:720px)').matches&&rect.bottom<=height-12;bar.classList.toggle('is-away',hide);bar.inert=hide;}function schedule(){if(!pending){pending=true;requestAnimationFrame(sync);}}window.addEventListener('scroll',schedule,{passive:true});window.addEventListener('resize',schedule);window.visualViewport?.addEventListener('resize',schedule);if(window.ResizeObserver)new ResizeObserver(schedule).observe(document.body);sync();})();
+
+/* ================= Checkout próprio (HyperCash) =================
+   Dados do cartão são tokenizados no navegador pelo SDK FastSoft; só o token vai ao servidor.
+   Nada aqui registra dados do cartão em console ou armazenamento. */
+(()=>{
+const API_METHOD={'Pix':'PIX','Cartão de crédito':'CREDIT_CARD','Boleto':'BOLETO'};
+const SDK_URL='https://js.fastsoftbrasil.com/security.js';
+let config=null,configPromise=null,sdkPromise=null,busy=false,pendingKey=null,poll=null,timer=null,current=null;
+const store={get(){try{return JSON.parse(sessionStorage.getItem('df-order')||'null')}catch{return null}},set(v){try{sessionStorage.setItem('df-order',JSON.stringify(v))}catch{}},clear(){try{sessionStorage.removeItem('df-order')}catch{}}};
+function loadConfig(){if(!configPromise)configPromise=fetch('/api/payments/config',{cache:'no-store'}).then(r=>r.ok?r.json():{enabled:false}).catch(()=>({enabled:false})).then(c=>(config=c));return configPromise;}
+function uuid(){const b=crypto.getRandomValues(new Uint8Array(24));return Array.from(b,x=>x.toString(16).padStart(2,'0')).join('');}
+function setBusy(on,label){busy=on;for(const id of ['buy','mobile-buy']){const b=$(id);b.disabled=on;if(on)b.textContent=label||'Processando…';}if(!on)render();}
+// ---- cartão ----
+const cc={number:$('cc-number'),name:$('cc-name'),exp:$('cc-exp'),cvv:$('cc-cvv'),inst:$('cc-installments')};
+cc.number.addEventListener('input',e=>{e.target.value=digitsOnly(e.target.value).slice(0,19).replace(/(\d{4})(?=\d)/g,'$1 ');e.target.removeAttribute('aria-invalid');});
+cc.exp.addEventListener('input',e=>{const d=digitsOnly(e.target.value).slice(0,4);e.target.value=d.length>2?d.slice(0,2)+'/'+d.slice(2):d;e.target.removeAttribute('aria-invalid');});
+cc.cvv.addEventListener('input',e=>{e.target.value=digitsOnly(e.target.value).slice(0,4);e.target.removeAttribute('aria-invalid');});
+cc.name.addEventListener('input',e=>e.target.removeAttribute('aria-invalid'));
+function luhn(n){let s=0,alt=false;for(let i=n.length-1;i>=0;i--){let d=+n[i];if(alt){d*=2;if(d>9)d-=9;}s+=d;alt=!alt;}return s%10===0;}
+function readCard(){
+ const number=digitsOnly(cc.number.value),holderName=cc.name.value.trim().replace(/\s+/g,' ').toUpperCase(),[mm,yy]=(cc.exp.value||'').split('/'),cvv=digitsOnly(cc.cvv.value);
+ const now=new Date(),month=Number(mm),year=2000+Number(yy);
+ const bad=(el,msg)=>{el.setAttribute('aria-invalid','true');el.focus();throw new Error(msg);};
+ if(number.length<13||number.length>19||!luhn(number))bad(cc.number,'Confira o número do cartão.');
+ if(holderName.split(' ').length<2)bad(cc.name,'Informe o nome como está impresso no cartão.');
+ if(!(month>=1&&month<=12)||!(yy&&yy.length===2)||year<now.getFullYear()||(year===now.getFullYear()&&month<now.getMonth()+1))bad(cc.exp,'Confira a validade do cartão.');
+ if(cvv.length<3)bad(cc.cvv,'Confira o CVV.');
+ return {number,holderName,expMonth:String(month).padStart(2,'0'),expYear:String(year),cvv};
+}
+function fillInstallments(){
+ const k=product.kits[selected],max=config?.kits?.[k.qty]?.maxInstallments||1,prev=Number(cc.inst.value)||1;
+ cc.inst.innerHTML='';
+ for(let n=1;n<=max;n++){const o=document.createElement('option');o.value=n;o.textContent=n===1?'1x de '+money(k.price)+' (à vista)':n+'x de '+money(Math.ceil(k.price/n))+' sem juros';cc.inst.appendChild(o);}
+ cc.inst.value=String(Math.min(prev,max));
+}
+window.dfPaymentRender=()=>{const card=method==='Cartão de crédito';$('card-fields').hidden=!card;if(card){fillInstallments();loadConfig().then(()=>{fillInstallments();preloadSdk();});}if(busy)setBusy(true);};
+function preloadSdk(){if(config?.enabled&&config.publicKey&&config.methods.includes('CREDIT_CARD'))loadSdk().catch(()=>{});}
+function loadSdk(){
+ if(!sdkPromise)sdkPromise=new Promise((res,rej)=>{if(window.FastSoft)return res();const s=document.createElement('script');s.src=SDK_URL;s.async=true;s.onload=res;s.onerror=()=>rej(new Error('SDK'));document.head.appendChild(s);})
+  .then(()=>window.FastSoft.setPublicKey(config.publicKey)).catch(e=>{sdkPromise=null;throw e;});
+ return sdkPromise;
+}
+async function tokenizeCard(card,installments,data){
+ await loadSdk();
+ const FS=window.FastSoft;
+ let threeDS=false;try{threeDS=Boolean(await FS.isThreeDSEnabled());}catch{threeDS=false;}
+ if(threeDS){
+  $('pay-wait-text').textContent='Confirmando com o seu banco…';
+  await FS.initializeThreeDS({amount:config.kits[product.kits[selected].qty].amount,currency:'BRL',installments,card:{number:card.number,holderName:card.holderName,expMonth:card.expMonth,expYear:card.expYear}});
+  // Pela documentação, mesmo "failure" segue para o gateway, que decide.
+  await FS.authenticateThreeDS({customer:{name:data.customer.name,email:data.customer.email,phoneNumber:data.customer.phone},address:{street:data.address.street,streetNumber:data.address.number,complement:data.address.complement,zipCode:data.address.cep,neighborhood:data.address.district,city:data.address.city,state:data.address.state,country:'BR'}});
+  await FS.finalizeThreeDS();
+ }
+ return FS.encrypt(card);
+}
+// ---- painel ----
+const panel=$('pay-panel');
+function show(view){for(const id of ['pay-pix','pay-boleto','pay-wait','pay-done'])$(id).hidden=!view.includes(id);panel.hidden=false;document.body.style.overflow='hidden';}
+function closePanel(){panel.hidden=true;document.body.style.overflow='';stopPoll();}
+$('pay-close').addEventListener('click',closePanel);
+panel.addEventListener('click',e=>{if(e.target===panel)closePanel();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.hidden)closePanel();});
+function copy(id,btn,label){const t=$(id);t.select();(navigator.clipboard?.writeText(t.value)||Promise.reject()).catch(()=>document.execCommand('copy')).finally(()=>{const b=$(btn);b.textContent='Copiado ✓';setTimeout(()=>b.textContent=label,2500);});}
+$('pix-copy').addEventListener('click',()=>copy('pix-code','pix-copy','Copiar código Pix'));
+$('boleto-copy').addEventListener('click',()=>copy('boleto-line','boleto-copy','Copiar linha digitável'));
+function done(ok,title,text){stopPoll();$('pay-title').textContent=title;$('pay-sub').textContent='';$('pay-done').classList.toggle('is-error',!ok);$('pay-done-icon').textContent=ok?'✓':'!';$('pay-done-text').textContent=text;show(['pay-done']);}
+function countdown(iso){clearInterval(timer);const end=Date.parse(iso);const el=$('pix-timer');if(!end){el.textContent='';return;}
+ const tick=()=>{const s=Math.floor((end-Date.now())/1000);if(s<=0){el.textContent='Este Pix expirou. Feche e gere um novo.';clearInterval(timer);stopPoll();return;}const h=Math.floor(s/3600),m=Math.floor(s%3600/60),ss=s%60;el.textContent='Pague em até '+(h?h+'h ':'')+String(m).padStart(2,'0')+'min '+String(ss).padStart(2,'0')+'s';};tick();timer=setInterval(tick,1000);}
+function stopPoll(){clearTimeout(poll);poll=null;clearInterval(timer);}
+function showPayment(r){
+ current=r;const p=r.payment;$('pay-order').textContent='Pedido '+r.orderId;
+ if(p.approved){store.clear();return done(true,'Pagamento aprovado!','Recebemos seu pagamento de '+money(p.amount)+'. Seu pedido já está em preparação e chega em 4 a 7 dias úteis. 💚');}
+ if(p.status==='REFUSED'){store.clear();return done(false,'Pagamento não aprovado',p.message||'O pagamento foi recusado. Nenhum valor foi cobrado. Você pode tentar de novo.');}
+ if(['CANCELED','REFUNDED','CHARGEDBACK'].includes(p.status)){store.clear();return done(false,'Pagamento cancelado','Este pagamento foi cancelado. Se precisar, faça um novo pedido.');}
+ if(p.method==='PIX'&&p.pix?.qrcode){
+  $('pay-title').textContent='Pague com Pix';$('pay-sub').textContent='Escaneie o QR Code ou copie o código.';
+  try{window.DFQR.toCanvas($('pix-qr'),p.pix.qrcode,{px:220});$('pix-qr').hidden=false;}catch{$('pix-qr').hidden=true;}
+  $('pix-amount').textContent=money(p.amount);$('pix-code').value=p.pix.qrcode;$('pay-wait-text').textContent='Aguardando o pagamento…';
+  show(['pay-pix','pay-wait']);countdown(p.pix.expiresAt);
+ }else if(p.method==='BOLETO'&&(p.boleto?.digitableLine||p.boleto?.url)){
+  $('pay-title').textContent='Boleto gerado';$('pay-sub').textContent='Pague no app do banco ou na lotérica. A compensação leva até 3 dias úteis.';
+  $('boleto-amount').textContent=money(p.amount);$('boleto-line').value=p.boleto.digitableLine||'';$('boleto-copy').hidden=!p.boleto.digitableLine;
+  const due=Date.parse(p.boleto.expiresAt);$('boleto-due').textContent=due?'Vencimento: '+new Date(due).toLocaleDateString('pt-BR'):'';
+  const a=$('boleto-link');if(p.boleto.url&&/^https:\/\//.test(p.boleto.url)){a.href=p.boleto.url;a.hidden=false;}else a.hidden=true;
+  $('pay-wait-text').textContent='Aguardando a compensação…';show(['pay-boleto','pay-wait']);
+ }else{
+  $('pay-title').textContent=p.method==='CREDIT_CARD'?'Processando o cartão':'Processando';$('pay-sub').textContent='Não feche esta página.';
+  $('pay-wait-text').textContent=p.status==='UNKNOWN'?'Confirmando com a operadora. Não pague de novo.':'Aguardando a confirmação…';show(['pay-wait']);
+ }
+ schedulePoll(p.method==='BOLETO'?30000:p.method==='PIX'?5000:3000);
+}
+function schedulePoll(ms){clearTimeout(poll);poll=setTimeout(checkStatus,ms);}
+async function checkStatus(){
+ if(!current||panel.hidden)return;
+ try{const r=await fetch('/api/orders/'+encodeURIComponent(current.orderId),{cache:'no-store',headers:{Authorization:'Bearer '+current.accessToken}});
+  if(r.ok){const d=await r.json();const prev=current.payment.status;current={...current,payment:{...current.payment,...d.payment}};store.set(current);
+   if(d.payment.approved||['REFUSED','CANCELED','REFUNDED','CHARGEDBACK'].includes(d.payment.status)||prev!==d.payment.status&&!(d.payment.method==='PIX'||d.payment.method==='BOLETO'))return showPayment(current);}
+ }catch{}
+ schedulePoll(current.payment.method==='BOLETO'?30000:current.payment.method==='PIX'?5000:3000);
+}
+// ---- envio ----
+function formData(){return{customer:{name:$('name').value.trim(),email:$('email').value.trim(),phone:digitsOnly($('phone').value),cpf:digitsOnly($('cpf').value)},address:{cep:digitsOnly($('cep').value),street:$('street').value.trim(),number:$('number').value.trim(),complement:$('complement').value.trim(),district:$('district').value.trim(),city:$('city').value.trim(),state:$('state').value.trim().toUpperCase()}};}
+$('checkout').addEventListener('submit',async e=>{
+ e.preventDefault();if(busy)return;notice('');
+ for(const [id,validate] of Object.entries(validators)){$(id).setCustomValidity(validate($(id).value));}
+ if(!$('checkout').reportValidity())return;
+ if(lookupPending){notice('Aguarde a consulta do CEP.');return;}
+ const apiMethod=API_METHOD[method];
+ // Já existe Pix/boleto em aberto para o mesmo valor: reabre em vez de gerar outro.
+ if(current&&!current.payment.approved&&current.payment.method===apiMethod&&apiMethod!=='CREDIT_CARD'&&current.payment.amount===product.kits[selected].price&&['WAITING_PAYMENT','PROCESSING','UNKNOWN'].includes(current.payment.status)){showPayment(current);checkStatus();return;}
+ setBusy(true,method==='Pix'?'Gerando Pix…':method==='Boleto'?'Gerando boleto…':'Processando…');
+ try{
+  await loadConfig();
+  if(!config?.enabled){notice('Pagamento ainda não disponível. Nenhuma cobrança foi criada.');return;}
+  if(!config.methods.includes(apiMethod)){notice(apiMethod==='BOLETO'?'Boleto indisponível no momento. Pague com Pix ou cartão.':'Forma de pagamento indisponível no momento.');return;}
+  const data=formData(),body={kit:product.kits[selected].qty,method:apiMethod,...data};
+  if(apiMethod==='CREDIT_CARD'){
+   let card;try{card=readCard();}catch(err){notice(err.message);return;}
+   const installments=Number(cc.inst.value)||1;
+   $('pay-title').textContent='Processando o cartão';$('pay-sub').textContent='Não feche esta página.';$('pay-wait-text').textContent='Protegendo os dados do cartão…';show(['pay-wait']);
+   let token;try{token=await tokenizeCard(card,installments,data);}catch{closePanel();notice('Não foi possível validar o cartão. Confira os dados ou tente outro cartão.');return;}
+   finally{card=null;}
+   body.card={token,installments};$('pay-wait-text').textContent='Enviando para a operadora…';
+  }
+  pendingKey=pendingKey||uuid();body.idempotencyKey=pendingKey;
+  let res;
+  try{res=await fetch('/api/checkout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),cache:'no-store'});}
+  catch{closePanel();notice('Sem conexão. Verifique a internet e toque em pagar de novo: não haverá cobrança duplicada.');return;}
+  const r=await res.json().catch(()=>({}));
+  if(res.status!==409)pendingKey=null;
+  if(!res.ok){closePanel();notice(r.error||'Não foi possível concluir agora.');return;}
+  cc.cvv.value='';
+  if(apiMethod==='CREDIT_CARD'&&r.payment.status==='REFUSED')cc.number.value='';
+  store.set(r);showPayment(r);
+ }finally{setBusy(false);}
+});
+// Pedido em aberto (ex.: página recarregada com Pix gerado): retoma a acompanhamento.
+const saved=store.get();
+if(saved&&saved.orderId&&saved.accessToken&&saved.payment&&!saved.payment.approved){current=saved;showPayment(saved);checkStatus();}
+loadConfig().then(()=>{if(method==='Cartão de crédito')window.dfPaymentRender();});
+})();

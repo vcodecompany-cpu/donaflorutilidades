@@ -603,7 +603,7 @@ test('página do Cortador: conteúdo, cards, avaliações, SEO e nada de outro p
   assert.match(h, /<h1 id="product-name">Cortador de Temperos e Legumes 6 Lâminas — Corte Tudo em Segundos<\/h1><p>Chega de perder tempo cortando temperos um por um!/);
   for (const p of ['<strong>1 Cortador</strong><small>Pra agilizar o preparo das refeições</small>', '<strong>R$ 19,90</strong><small>R$ 19,90 cada</small>',
     '<strong>2 Cortadores</strong><span class="tag">PRATICIDADE EM DOBRO</span><small>Um pra temperos, outro pra pimentas</small>', '<strong>R$ 27,90</strong><small>R$ 13,95 cada</small><small class="saving">Economize R$ 11,90</small>',
-    '<strong>3 Cortadores</strong><span class="tag">LEVE 3 POR MENOS QUE 2 AVULSOS</span><small>Dois pra sua cozinha e um pra presentear</small>', '<strong>R$ 34,90</strong><small>R$ 11,63 cada</small><small class="saving">Economize R$ 24,80</small>']) assert.ok(h.includes(p), p);
+    '<strong>3 Cortadores</strong><span class="tag">MELHOR CUSTO-BENEFÍCIO</span><small>Dois pra sua cozinha e um pra presentear</small>', '<strong>R$ 34,90</strong><small>R$ 11,63 cada</small><small class="saving">Economize R$ 24,80</small>']) assert.ok(h.includes(p), p);
   assert.match(h, /value="2" checked/);
   const quotes = [...h.matchAll(/<blockquote>([^<]*)<\/blockquote>/g)].map((m) => m[1]);
   assert.deepEqual(quotes, ['“Cebolinha cortada em segundos, tudo do mesmo tamanho. Acabou ficar picando um por um.”', '“Pressiona e sai tudo em rodelinha: vagem, pimenta, pepino. Prático demais.”', '“Comprei pra testar e virou fixo aqui. Preparo da semana em minutos.”']);

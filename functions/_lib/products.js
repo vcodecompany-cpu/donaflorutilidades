@@ -138,7 +138,7 @@ export const PRODUCTS = Object.freeze({
     offers: {
       1: { amount: 1990, title: 'Cortador de Temperos e Legumes 6 Lâminas — Kit com 1 unidade', text: 'Pra agilizar o preparo das refeições' },
       2: { amount: 2790, title: 'Cortador de Temperos e Legumes 6 Lâminas — Kit com 2 unidades', tag: 'PRATICIDADE EM DOBRO', text: 'Um pra temperos, outro pra pimentas' },
-      3: { amount: 3490, title: 'Cortador de Temperos e Legumes 6 Lâminas — Kit com 3 unidades', tag: 'LEVE 3 POR MENOS QUE 2 AVULSOS', text: 'Dois pra sua cozinha e um pra presentear' },
+      3: { amount: 3490, title: 'Cortador de Temperos e Legumes 6 Lâminas — Kit com 3 unidades', tag: 'MELHOR CUSTO-BENEFÍCIO', text: 'Dois pra sua cozinha e um pra presentear' },
     },
     defaultOffer: 3,
     // Mesmas clientes e ordem da página principal; textos autorizados para este produto.

@@ -144,7 +144,7 @@ export const PRODUCTS = Object.freeze({
     // Mesmas clientes e ordem da página principal; textos autorizados para este produto.
     reviews: [
       'Cebolinha cortada em segundos, tudo do mesmo tamanho. Acabou ficar picando um por um.',
-      'Pressiona e sai tudo em rodelinha — vagem, pimenta, pepino. Prático demais.',
+      'Pressiona e sai tudo em rodelinha: vagem, pimenta, pepino. Prático demais.',
       'Comprei pra testar e virou fixo aqui. Preparo da semana em minutos.',
     ],
     externalRefPrefix: 'cortador-temperos-kit-',

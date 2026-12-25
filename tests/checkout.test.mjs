@@ -606,7 +606,7 @@ test('página do Cortador: conteúdo, cards, avaliações, SEO e nada de outro p
     '<strong>3 Cortadores</strong><span class="tag">LEVE 3 POR MENOS QUE 2 AVULSOS</span><small>Dois pra sua cozinha e um pra presentear</small>', '<strong>R$ 34,90</strong><small>R$ 11,63 cada</small><small class="saving">Economize R$ 24,80</small>']) assert.ok(h.includes(p), p);
   assert.match(h, /value="2" checked/);
   const quotes = [...h.matchAll(/<blockquote>([^<]*)<\/blockquote>/g)].map((m) => m[1]);
-  assert.deepEqual(quotes, ['“Cebolinha cortada em segundos, tudo do mesmo tamanho. Acabou ficar picando um por um.”', '“Pressiona e sai tudo em rodelinha — vagem, pimenta, pepino. Prático demais.”', '“Comprei pra testar e virou fixo aqui. Preparo da semana em minutos.”']);
+  assert.deepEqual(quotes, ['“Cebolinha cortada em segundos, tudo do mesmo tamanho. Acabou ficar picando um por um.”', '“Pressiona e sai tudo em rodelinha: vagem, pimenta, pepino. Prático demais.”', '“Comprei pra testar e virou fixo aqui. Preparo da semana em minutos.”']);
   const names = [...h.matchAll(/<div class="review-by"><strong>([^<]*)<\/strong>/g)].map((m) => m[1]);
   assert.deepEqual(names, ['Mariana S. · São Paulo/SP', 'Carla M. · Belo Horizonte/MG', 'Juliana R. · Curitiba/PR']);
   assert.equal(/Mini Mop|Prensa|Descascador|Forma de Silicone|mini-mop\.webp|modelador-hamburguer|descascador-alho|forma-silicone/.test(h), false);

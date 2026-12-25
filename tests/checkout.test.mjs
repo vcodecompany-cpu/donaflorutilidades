@@ -568,3 +568,50 @@ test('página da Forma de Silicone: conteúdo, cards, avaliações, SEO e nada d
   const d = JSON.parse(h.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
   assert.equal(d.offers.lowPrice, '9.90'); assert.equal(d.offers.highPrice, '24.90'); assert.equal(d.sku, 'forma-silicone');
 });
+
+// ---------------- Cortador de Temperos ----------------
+test('Cortador: preço do servidor, produto certo no gateway, no banco e na UTMify (pendente e pago no mesmo pedido)', async () => {
+  const { env, g, sent } = withUtmify();
+  const ids = [];
+  for (const [kit, cents] of [[1, 1990], [2, 2790], [3, 3490]]) {
+    const r = await (await post(env, body({ product: 'cortador-temperos', kit, amount: 1 }))).json();
+    ids.push(r);
+    assert.equal(r.payment.amount, cents);
+    const tx = JSON.parse(g.calls.filter((c) => c.init.method === 'POST' && new URL(c.url).pathname === '/api/user/transactions').at(-1).init.body);
+    assert.equal(tx.amount, cents);
+    assert.equal(tx.items[0].externalRef, 'cortador-temperos-kit-' + kit);
+    assert.equal(tx.items[0].title, `Cortador de Temperos e Legumes 6 Lâminas — Kit com ${kit} unidade${kit > 1 ? 's' : ''}`);
+    const o = env.DB.db.prepare('SELECT product_id, product_name, quantity, amount FROM checkout_orders WHERE id = ?').get(r.orderId);
+    assert.deepEqual({ ...o }, { product_id: 'cortador-temperos', product_name: 'Cortador de Temperos e Legumes 6 Lâminas', quantity: kit, amount: cents });
+  }
+  // Pago: mesmo orderId do pendente, enviado uma vez só, mesmo com consultas repetidas.
+  const last = ids.at(-1);
+  const p = paymentRow(env, last.orderId);
+  pay(g, p.provider_id);
+  await hook(env, p.id, { objectId: p.provider_id, data: { id: p.provider_id, status: 'PAID' } });
+  await hook(env, p.id, { objectId: p.provider_id, data: { id: p.provider_id, status: 'PAID' } });
+  env.DB.db.prepare('UPDATE checkout_payments SET last_checked_at = NULL').run();
+  await status(env, last.orderId, last.accessToken);
+  const forOrder = sent.filter((s) => s.body.orderId === last.orderId).map((s) => s.body.status);
+  assert.deepEqual(forOrder, ['waiting_payment', 'paid']);
+  assert.equal(sent.at(-1).body.products[0].id, 'cortador-temperos-kit-3');
+  assert.equal(sent.at(-1).body.products[0].priceInCents, 3490);
+});
+
+test('página do Cortador: conteúdo, cards, avaliações, SEO e nada de outro produto', () => {
+  const h = renderProductPage(TEMPLATE, getProduct('cortador-temperos'));
+  assert.match(h, /<h1 id="product-name">Cortador de Temperos e Legumes 6 Lâminas — Corte Tudo em Segundos<\/h1><p>Chega de perder tempo cortando temperos um por um!/);
+  for (const p of ['<strong>1 Cortador</strong><small>Pra agilizar o preparo das refeições</small>', '<strong>R$ 19,90</strong><small>R$ 19,90 cada</small>',
+    '<strong>2 Cortadores</strong><span class="tag">PRATICIDADE EM DOBRO</span><small>Um pra temperos, outro pra pimentas</small>', '<strong>R$ 27,90</strong><small>R$ 13,95 cada</small><small class="saving">Economize R$ 11,90</small>',
+    '<strong>3 Cortadores</strong><span class="tag">LEVE 3 POR MENOS QUE 2 AVULSOS</span><small>Dois pra sua cozinha e um pra presentear</small>', '<strong>R$ 34,90</strong><small>R$ 11,63 cada</small><small class="saving">Economize R$ 24,80</small>']) assert.ok(h.includes(p), p);
+  assert.match(h, /value="2" checked/);
+  const quotes = [...h.matchAll(/<blockquote>([^<]*)<\/blockquote>/g)].map((m) => m[1]);
+  assert.deepEqual(quotes, ['“Cebolinha cortada em segundos, tudo do mesmo tamanho. Acabou ficar picando um por um.”', '“Pressiona e sai tudo em rodelinha — vagem, pimenta, pepino. Prático demais.”', '“Comprei pra testar e virou fixo aqui. Preparo da semana em minutos.”']);
+  const names = [...h.matchAll(/<div class="review-by"><strong>([^<]*)<\/strong>/g)].map((m) => m[1]);
+  assert.deepEqual(names, ['Mariana S. · São Paulo/SP', 'Carla M. · Belo Horizonte/MG', 'Juliana R. · Curitiba/PR']);
+  assert.equal(/Mini Mop|Prensa|Descascador|Forma de Silicone|mini-mop\.webp|modelador-hamburguer|descascador-alho|forma-silicone/.test(h), false);
+  assert.match(h, /<link rel="canonical" href="https:\/\/donaflorautilidades\.pages\.dev\/cortador-temperos">/);
+  assert.match(h, /og:image" content="https:\/\/donaflorautilidades\.pages\.dev\/cortador-temperos\.webp"/);
+  const d = JSON.parse(h.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
+  assert.equal(d.offers.lowPrice, '19.90'); assert.equal(d.offers.highPrice, '34.90'); assert.equal(d.sku, 'cortador-temperos');
+});

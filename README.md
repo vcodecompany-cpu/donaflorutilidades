@@ -13,6 +13,7 @@ Conectar o repositório, branch main, framework None, sem comando de build, dire
 | Prensa de Hambúrguer com Pote | `/modelador-hamburguer` | R$ 34,90 | R$ 54,90 | R$ 69,90 |
 | Descascador de Alho Prático | `/descascador-alho` | R$ 9,90 | R$ 17,90 | R$ 24,90 |
 | Forma de Silicone para Congelar Porções | `/forma-silicone` | R$ 9,90 | R$ 17,90 | R$ 24,90 |
+| Cortador de Temperos e Legumes 6 Lâminas | `/cortador-temperos` | R$ 19,90 | R$ 27,90 | R$ 34,90 |
 
 - Preços, textos, ofertas e avaliações: `functions/_lib/products.js` (o servidor sempre cobra por esta tabela).
 - A página principal é o `index.html` (Mini Mop). As outras páginas são geradas no servidor a partir dele

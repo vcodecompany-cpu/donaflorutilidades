@@ -117,6 +117,38 @@ export const PRODUCTS = Object.freeze({
     ],
     externalRefPrefix: 'forma-silicone-kit-',
   },
+  'cortador-temperos': {
+    id: 'cortador-temperos',
+    route: '/cortador-temperos',
+    name: 'Cortador de Temperos e Legumes 6 Lâminas — Corte Tudo em Segundos',
+    shortName: 'Cortador de Temperos e Legumes 6 Lâminas',
+    unit: ['Cortador', 'Cortadores'],
+    image: 'cortador-temperos.webp',
+    imageSize: [1000, 1000],
+    imageAlt: 'Cortador de temperos e legumes com 6 lâminas',
+    description: 'Chega de perder tempo cortando temperos um por um! Com suas 6 lâminas, você corta cebolinhas, pimentas e legumes em pedaços uniformes com muito mais facilidade. Menos esforço e mais agilidade no preparo das suas receitas.',
+    seo: {
+      title: 'Cortador de Temperos e Legumes 6 Lâminas — Corte Tudo em Segundos | Dona Flora Utilidades',
+      description: 'Chega de perder tempo cortando temperos um por um! Com suas 6 lâminas, você corta cebolinhas, pimentas e legumes em pedaços uniformes com muito mais facilidade. Menos esforço e mais agilidade no preparo das suas receitas.',
+      ogTitle: 'Cortador de Temperos e Legumes 6 Lâminas — Corte Tudo em Segundos',
+      ogDescription: 'Chega de perder tempo cortando temperos um por um! Com suas 6 lâminas, você corta cebolinhas, pimentas e legumes em pedaços uniformes com muito mais facilidade. Menos esforço e mais agilidade no preparo das suas receitas.',
+    },
+    // Cards no mesmo estilo dos outros: kit de 1 sem selo, uma linha curta em cada.
+    // Kit de 3: "3 por menos que 2 avulsos" (R$ 34,90 contra 2 x R$ 19,90 = R$ 39,80).
+    offers: {
+      1: { amount: 1990, title: 'Cortador de Temperos e Legumes 6 Lâminas — Kit com 1 unidade', text: 'Pra agilizar o preparo das refeições' },
+      2: { amount: 2790, title: 'Cortador de Temperos e Legumes 6 Lâminas — Kit com 2 unidades', tag: 'PRATICIDADE EM DOBRO', text: 'Um pra temperos, outro pra pimentas' },
+      3: { amount: 3490, title: 'Cortador de Temperos e Legumes 6 Lâminas — Kit com 3 unidades', tag: 'LEVE 3 POR MENOS QUE 2 AVULSOS', text: 'Dois pra sua cozinha e um pra presentear' },
+    },
+    defaultOffer: 3,
+    // Mesmas clientes e ordem da página principal; textos autorizados para este produto.
+    reviews: [
+      'Cebolinha cortada em segundos, tudo do mesmo tamanho. Acabou ficar picando um por um.',
+      'Pressiona e sai tudo em rodelinha — vagem, pimenta, pepino. Prático demais.',
+      'Comprei pra testar e virou fixo aqui. Preparo da semana em minutos.',
+    ],
+    externalRefPrefix: 'cortador-temperos-kit-',
+  },
 });
 
 export const DEFAULT_PRODUCT = 'mini-mop';
